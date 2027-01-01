@@ -6,7 +6,11 @@ use std::{
 };
 
 /// Append-only. Index + 1 is the schema version stored in `user_version`.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/001_init.sql"), include_str!("migrations/002_deskctrl_and_origin.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/001_init.sql"),
+    include_str!("migrations/002_deskctrl_and_origin.sql"),
+    include_str!("migrations/003_automatic_encoder.sql"),
+];
 
 pub struct Db(Mutex<Connection>);
 
@@ -74,6 +78,22 @@ mod tests {
         assert_eq!(db.get_setting("k").unwrap().as_deref(), Some("v"));
         let v: i64 = db.lock().query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(v as usize, MIGRATIONS.len());
+    }
+
+    /// The old default only ever fitted AMD cards. Any other choice was made by hand and stays.
+    #[test]
+    fn the_preselected_encoder_becomes_automatic_once() {
+        let upgrade = |encoder: &str| {
+            let conn = Connection::open_in_memory().unwrap();
+            MIGRATIONS[..2].iter().for_each(|m| conn.execute_batch(m).unwrap());
+            conn.pragma_update(None, "user_version", 2).unwrap();
+            let saved = format!(r#"{{"capture":{{"encoder":"{encoder}","fps":120}},"general":{{"ecoMode":true}}}}"#);
+            conn.execute("INSERT INTO settings(key, value) VALUES('app', ?1), ('other', 'not json')", [saved]).unwrap();
+            let s = crate::settings::Settings::load(&Db::init(conn).unwrap());
+            assert!(s.capture.fps == 120 && s.general.eco_mode);
+            s.capture.encoder
+        };
+        assert_eq!(["h264_amf", "hevc_amf", "libx264"].map(upgrade), ["auto", "hevc_amf", "libx264"]);
     }
 
     /// Someone updating from the first version keeps profiles, games and ratings.

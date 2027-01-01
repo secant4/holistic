@@ -176,8 +176,8 @@ export interface ModuleSample {
   id: ModuleId; enabled: boolean; workers: number; lastPollMs: number | null; cacheBytes: number;
   queueDepth: number; childCpuPct: number; childRamBytes: number;
 }
-/** Ways to get frames to the encoder; the first two never leave the graphics card. */
-export type Grab = "vsrcAmf" | "ddagrabAmf" | "ddagrabCopy" | "gdi";
+/** Ways to get frames to the encoder; the first three never leave the graphics card. */
+export type Grab = "vsrcAmf" | "ddagrabAmf" | "ddagrabNvenc" | "ddagrabCopy" | "gdi";
 export interface ReplayInfo { bytes: number; limitBytes: number; seconds: number; grab: Grab; zeroCopy: boolean }
 /** A null limit means bursts are allowed. */
 export interface Budget { cpuPct: number; ramBytes: number; workers: number; limitCpuPct: number | null; limitRamBytes: number | null }
@@ -189,9 +189,11 @@ export interface Diagnostics {
   version: string; dataDir: string; cacheDir: string; hidCompiled: boolean;
   ffmpeg: {
     ffmpeg: string; ffprobe: string | null; version: string; desktopDuplication: boolean; gpuGrabs: Grab[]; hybridMp4: boolean;
-    encoders: { id: string; label: string; works: boolean }[];
+    encoders: { id: string; label: string; works: boolean; /** What the user can do about it, if that is known. */ problem: string | null }[];
   } | null;
   ffmpegError: string | null;
+  /** What "auto" stands for on this PC. */
+  autoEncoder: string | null;
   storage: { label: string; path: string; freeGb: number | null }[];
 }
 

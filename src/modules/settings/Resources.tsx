@@ -6,7 +6,7 @@ import { attempt, useApp, usePick } from "../../lib/store";
 import { VIEWS } from "../../shell/modules";
 
 export const GRABS: Record<Grab, string> = {
-  vsrcAmf: "AMD capture", ddagrabAmf: "Desktop Duplication on the GPU", ddagrabCopy: "Desktop Duplication through memory", gdi: "GDI",
+  vsrcAmf: "AMD capture", ddagrabAmf: "Desktop Duplication on the GPU", ddagrabNvenc: "Desktop Duplication on the GPU", ddagrabCopy: "Desktop Duplication through memory", gdi: "GDI",
 };
 
 export const copyReport = () =>

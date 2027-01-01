@@ -143,7 +143,7 @@ const ITEMS: Item[] = [
   offerToggle("gamerpower", "GamerPower"), offerToggle("epic", "Epic Games"), offerToggle("cheapshark", "CheapShark"),
 
   {
-    id: "capture", tab: "Capture", group: "Recording and replay", label: "Recording and replay options", hint: "Source, resolution, encoder, bitrate, audio tracks and replay length are in Capture.", keywords: "fps frame rate quality cqp microphone mic desktop audio buffer seconds memory limit pointer hevc h264 amf display window",
+    id: "capture", tab: "Capture", group: "Recording and replay", label: "Recording and replay options", hint: "Source, resolution, encoder, bitrate, audio tracks and replay length are in Capture.", keywords: "fps frame rate quality cqp microphone mic desktop audio buffer seconds memory limit pointer hevc h264 amf nvenc nvidia amd display window",
     render: () => (
       <div className="flex items-center justify-between gap-4">
         <span><Marked>Recording and replay options</Marked><span className="label block"><Marked>Source, resolution, encoder, bitrate, audio tracks and replay length are in Capture.</Marked></span></span>
@@ -164,13 +164,13 @@ const ITEMS: Item[] = [
     ),
   },
   {
-    id: "encoders", tab: "Capture", group: "FFmpeg", label: "Encoders", keywords: "amd amf h264 hevc x264 test hardware gpu",
+    id: "encoders", tab: "Capture", group: "FFmpeg", label: "Encoders", keywords: "amd amf nvidia nvenc geforce rtx gtx h264 hevc x264 test hardware gpu",
     render: ({ diag, load }) => (
       <div>
         <div className="mb-2 flex items-center justify-between"><span className="label"><Marked>Encoders</Marked></span><GlassButton onClick={() => load(true)}>Test again</GlassButton></div>
         <div className="grid gap-2">
           {diag?.ffmpegError && <p className="text-warn">{diag.ffmpegError}. Capture can install it for you.</p>}
-          {diag?.ffmpeg?.encoders.map((e) => <div key={e.id} className="flex items-center justify-between"><span>{e.label}</span><GlassBadge tone={e.works ? "good" : "neutral"}>{e.works ? "Working" : "Not working here"}</GlassBadge></div>)}
+          {diag?.ffmpeg?.encoders.map((e, i, all) => <div key={e.id} className="flex items-center justify-between gap-4"><span>{e.label}{e.problem && all.findIndex((x) => x.problem === e.problem) === i && <span className="label block text-warn">{e.problem}</span>}</span><GlassBadge tone={e.works ? "good" : "neutral"}>{e.works ? "Working" : "Not working here"}</GlassBadge></div>)}
         </div>
       </div>
     ),

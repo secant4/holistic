@@ -152,7 +152,7 @@ fn select_backend(state: &AppState) -> Result<Arc<dyn CaptureBackend>> {
     }
     let cfg = state.settings().capture;
     let probe = state.require_ffmpeg()?;
-    let encoder = ffmpeg::resolve_encoder(&cfg.encoder, &probe.encoders).unwrap_or_default();
+    let encoder = ffmpeg::resolve_encoder(&cfg.encoder, &probe).unwrap_or_default();
     let backend: Arc<dyn CaptureBackend> = Arc::new(ffmpeg_backend::FfmpegBackend::new(probe));
     state.capture.with(|i| {
         (i.status.backend, i.status.encoder) = (backend.id(), encoder);
@@ -261,11 +261,13 @@ pub fn set_replay(app: &AppHandle, on: bool) -> Result<CaptureStatus> {
     Ok(publish(app))
 }
 
-/// The chosen encoder works here and, for AMD, gets its frames without leaving the GPU.
+/// The chosen encoder works here and, on a graphics card, gets its frames without a copy.
 fn encoder_ready(state: &AppState) -> bool {
     let wanted = state.settings().capture.encoder;
-    state.require_ffmpeg().is_ok_and(|p| {
-        p.encoders.iter().any(|e| e.id == wanted && e.works) && (!wanted.ends_with("_amf") || !p.gpu_grabs.is_empty())
+    let Ok(p) = state.require_ffmpeg() else { return false };
+    ffmpeg::resolve_encoder(&wanted, &p).is_some_and(|e| {
+        let fed = p.gpu_grabs.iter().any(|g| g.feeds(&e));
+        if wanted == ffmpeg::AUTO { fed } else { e == wanted && (fed || !ffmpeg::on_gpu(&e)) }
     })
 }
 

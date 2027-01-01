@@ -73,6 +73,8 @@ struct Diagnostics {
     hid_compiled: bool,
     ffmpeg: Option<ffmpeg::Probe>,
     ffmpeg_error: Option<String>,
+    /// What "auto" stands for on this PC.
+    auto_encoder: Option<String>,
     storage: Vec<Storage>,
 }
 
@@ -107,6 +109,7 @@ fn app_diagnostics(state: State<AppState>, reprobe: bool) -> Diagnostics {
         data_dir: paths::data_dir().to_string_lossy().into_owned(),
         cache_dir: paths::cache_dir().to_string_lossy().into_owned(),
         hid_compiled: cfg!(feature = "hid"),
+        auto_encoder: probe.as_ref().ok().and_then(|p| ffmpeg::resolve_encoder(ffmpeg::AUTO, p)),
         ffmpeg_error: probe.as_ref().err().map(|e| e.to_string()),
         ffmpeg: probe.ok().map(|p| (*p).clone()),
         storage,

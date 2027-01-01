@@ -4,15 +4,10 @@ import { Field, GlassBadge, GlassButton, GlassModal, GlassPanel, GlassToggle, Ic
 import { api, type AudioEndpoint, type CaptureSource, type Diagnostics, type PreflightCheck } from "../../lib/ipc";
 import { attempt, usePick } from "../../lib/store";
 import { Elapsed } from "../../shell/Shell";
+import { encoderOptions } from "./encoders";
 import { canRecord } from "./preflight";
 import { PreflightList, PreflightSummary } from "./PreflightPanel";
 import { replayFit } from "./replay";
-
-const ENCODERS = [
-  { value: "h264_amf", label: "AMD AMF H.264" },
-  { value: "hevc_amf", label: "AMD AMF HEVC" },
-  { value: "libx264", label: "x264 (CPU)" },
-];
 
 export default function CaptureView() {
   const { settings, update, capture } = usePick("settings", "update", "capture");
@@ -119,7 +114,7 @@ export default function CaptureView() {
               </div>
             </div>
             <Field label="Encoder" hint={diag?.ffmpeg && works(c.encoder) === false ? "This encoder failed its test, so the best working one is used instead." : undefined}>
-              <Select value={c.encoder} onChange={(encoder) => set({ encoder })} options={ENCODERS.map((e) => ({ ...e, label: e.label + (works(e.value) === false ? " (not working here)" : "") }))} />
+              <Select value={c.encoder} onChange={(encoder) => set({ encoder })} options={encoderOptions(c.encoder, diag)} />
             </Field>
             <div>
               <span className="label mb-1 block">Rate control</span>
@@ -153,7 +148,7 @@ export default function CaptureView() {
                   {fit.needMb <= 1024 && <GlassButton onClick={() => set({ replayMemoryMb: Math.min(1024, Math.ceil(fit.needMb / 8) * 8) })}>Allow {Math.ceil(fit.needMb / 8) * 8} MB</GlassButton>}
                 </div>
               )}
-            <GlassToggle label="Show the mouse pointer in replays" hint="AMD's own capture is the lightest but leaves the pointer out. Recordings always show it." checked={c.replayPointer} onChange={(v) => set({ replayPointer: v })} />
+            {(!diag?.ffmpeg || diag.ffmpeg.gpuGrabs.includes("vsrcAmf")) && <GlassToggle label="Show the mouse pointer in replays" hint="AMD's own capture is the lightest but leaves the pointer out. Recordings always show it." checked={c.replayPointer} onChange={(v) => set({ replayPointer: v })} />}
           </div>
         </GlassPanel>
       </fieldset>

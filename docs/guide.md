@@ -206,7 +206,8 @@ affected. It is a good choice for older PCs, and for laptops on battery.
 | **"FFmpeg" shows a problem in Capture** | Click **Install FFmpeg** there. If you have it already, click **Choose ffmpeg.exe**. |
 | **A hotkey does nothing** | Another program may use it. Choose a different one in **Settings > Hotkeys**: click the field and press the new keys. |
 | **The recording is black** | Choose a display as the **Source**, not a window. |
-| **The game gets slower while recording** | With NVIDIA and Intel graphics the processor does the work. Choose 30 frames per second or a lower resolution. |
+| **The game gets slower while recording** | Look at **Encoder** in Capture. If it says x264, the processor does the work: update the graphics driver, then click **Test again** in **Settings > Capture**. With Intel graphics, choose 30 frames per second or a lower resolution. |
+| **NVIDIA's encoder is not offered** | Update the NVIDIA driver. **Settings > Capture > Encoders** says which version FFmpeg needs. With a GeForce GTX 900 or 1000, see [below](#older-nvidia-cards). |
 | **No sound** | Check **Desktop audio** in Capture. It has to be the device you listen on. |
 | **The clip is shorter than I set** | The memory limit was reached, or the buffer had not been on for long enough. Capture shows how many seconds fit. |
 | **The buffer is not on after starting the PC** | Give it a minute, as screens and microphones can take a moment. Then check **Settings > Apps > Startup** in Windows: Holistic has to be on there. |
@@ -221,6 +222,20 @@ submit it.
 
 The form gets a few lines about your setup: the versions of Holistic and Windows, the layout, Eco Mode, the encoder, and the USB ids of your
 mouse and keyboard. You see them in Holistic first and can leave them out. Folders, file names, clips and your name are never in there.
+
+### Older NVIDIA cards
+
+NVIDIA's drivers for the GeForce GTX 900 and 1000 end with version 580, and the newest FFmpeg needs 610. FFmpeg 7.1.1 is content with 570.
+Update the driver, quit Holistic, open **Terminal** from the Start menu and run these lines:
+
+```
+winget uninstall --id Gyan.FFmpeg
+winget install --id Gyan.FFmpeg --exact --version 7.1.1
+winget pin add --id Gyan.FFmpeg
+```
+
+The last one keeps `winget upgrade --all` from bringing the newest FFmpeg back. Open Holistic again: under
+**Settings > Capture > Encoders**, NVIDIA NVENC should now say **Working**.
 
 ## 11. All shortcuts
 

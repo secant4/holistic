@@ -17,7 +17,8 @@
 | WebView2 runtime | The window | Part of Windows 11. The installer fetches it if absent. |
 | VS 2022 Build Tools and a Windows SDK | Building only | The build fails. |
 | `ffmpeg.exe` and `ffprobe.exe` | Capture, export, proxies, thumbnails, trimming, metadata | Capture shows a pre-flight check that can install it. Snapback still indexes files, without duration or codec, and fills those in later. |
-| AMD AMF (GPU driver) | `h264_amf`, `hevc_amf` | Falls back to `libx264`, then `h264_mf`. |
+| AMD AMF (GPU driver) | `h264_amf`, `hevc_amf` | NVIDIA's encoder, else `libx264`, then `h264_mf`. |
+| NVIDIA NVENC (GPU driver; 610 or newer for FFmpeg 9.1, 570 for 7.1.1) | `h264_nvenc`, `hevc_nvenc` | AMD's encoder, else `libx264`, then `h264_mf`. An outdated driver is named in Settings and in the pre-flight check. |
 | AMD capture (`vsrc_amf`, `vpp_amf` in FFmpeg) | Replay buffer without copies | Desktop Duplication takes over. |
 | Desktop Duplication (`ddagrab`) | Display capture | Displays are captured through GDI (`gdigrab`) instead, which is slower. |
 | Win32 | Source list, foreground program name, job objects | Always present. |
@@ -36,6 +37,10 @@ files that survive a crash (`hybrid_fragmented`).
 **Encoder detection.** FFmpeg lists encoders it was compiled with, not ones that work. Holistic encodes five
 frames with each and trusts only that result.
 
+**Which encoder.** `auto` is the default. If a route without copies leads to AMD's or NVIDIA's encoder, that one is used, because the
+display is connected to that card. Otherwise it is NVIDIA first, as AMD may be no more than the graphics inside the processor. The test
+encodes with the flags of a real capture, so a card that knows the encoder but not one of the flags counts as not working.
+
 **Audio.** FFmpeg cannot record what Windows plays, so `audio.rs` reads WASAPI itself (loopback for desktop sound) and
 sends each source to FFmpeg through its own named pipe as 48 kHz stereo floats. Loopback delivers nothing during
 silence; device timestamps decide where sound goes and silence fills the rest, so tracks cannot drift. "Windows
@@ -47,13 +52,19 @@ default" follows device changes during a recording. Most players play only the f
 | --- | --- | --- | --- |
 | `vsrc_amf` | Replay buffer | 0.4-0.7% | 26-31 MB |
 | `ddagrab` + `vpp_amf` | Recordings, or replay with the pointer | 0.2-0.4% | 38 MB |
-| `ddagrab` through system memory | Older FFmpeg, other encoders | 4.6% | 79 MB |
+| `ddagrab` into NVENC | Recordings and replay on NVIDIA, at the size of the display | not measured | |
+| `ddagrab` through system memory | Older FFmpeg, other encoders, NVIDIA with a smaller size | 4.6% | 79 MB |
 | `gdigrab` | Windows, or no Desktop Duplication | highest | |
 
 Measured at 1080p60 on a desktop PC with an AMD graphics card. `vsrc_amf` allows one capture at a time and leaves out the mouse
 pointer, so the replay buffer gets it and recordings do not. `ddagrab` straight into an AMF encoder fails; `vpp_amf`
 in between converts on the GPU, with the colours spelled out because AMF otherwise tags some results as full-range RGB.
 If a route fails to start, the next one is tried.
+
+NVENC takes the frames of `ddagrab` as they are, converts the colours itself (BT.601, and says so in the file) and always has the pointer.
+It cannot resize. FFmpeg's `scale_d3d11` could, but it does not say which colours it makes and fails on the AMD card here, so a smaller size
+goes through system memory. That route spells out BT.709, as FFmpeg otherwise makes BT.601 without saying so. `-delay 0` makes NVENC hand
+out every frame at once; it would otherwise keep a few, and a clip would end before the key press.
 
 **FFmpeg versions.** FFmpeg 9 refuses to start when an input gets `-thread_queue_size`, while 7.1 profits from it. The
 probe tries such options instead of comparing version numbers, as builds from git have none.
@@ -161,7 +172,13 @@ the PC, keyboards included, to build its list. Table, registry and devices are r
 - **How much the glass opacity shows depends on Windows.** Liquid Glass and Midnight Aurora use Acrylic, which shows what is behind the
   window. Frosted Slate, Nordic Daylight and Warm Parchment use Mica, which only takes a hint of color from the wallpaper, so the slider
   changes less there. The contrast limits are made for Acrylic over a white window (measured: rgb 146 146 146).
-- **Hardware encoding is for AMD only** (AMF). With other graphics cards the processor encodes (x264).
+- **NVIDIA's encoder was never run on a real card.** The flags are checked against FFmpeg up to the point where it loads the driver
+  (`hardware_nvidia_command_lines`), and the choice of encoder with simulated cards. With such a card the same test runs everything.
+- **A GeForce GTX 900 or 1000 needs FFmpeg 7.1.1.** NVIDIA's drivers for them end with series 580, and FFmpeg 9.1 is built for 610. Holistic
+  says so when it meets such a driver. 7.1.1 asks for NVENC 13.0, which is driver 570 (checked with a stub in place of the driver).
+- **A clip without color information next to one from an NVIDIA card can be slightly off in an export.** NVENC makes BT.601 and says so, and
+  clips that say what they are get converted. FFmpeg has to guess for the others, such as some old recordings.
+- **Hardware encoding is for AMD and NVIDIA.** With Intel graphics the processor encodes (x264).
 - **No snap layouts when pointing at Maximize**, since Holistic draws that button itself. Win+Z and dragging to an edge work.
 - **A game in exclusive fullscreen hides the clip banner.** The chime still plays.
 - **DeskCtrl does not remap keys.** Remapping needs a low-level keyboard hook, which

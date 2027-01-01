@@ -178,7 +178,7 @@ fn run(app: &AppHandle, job: &Job, work: &Work, cancel: &AtomicBool) -> Result<P
     let part = out.with_extension("part.mp4");
     let part_s = part.to_string_lossy().into_owned();
     let pick = |want: &str| {
-        ffmpeg::resolve_encoder(want, &probe.encoders).ok_or_else(|| AppError::msg("No working video encoder found"))
+        ffmpeg::resolve_encoder(want, &probe).ok_or_else(|| AppError::msg("No working video encoder found"))
     };
     let encode = |args: Vec<String>, encoder: &str, total: i64| {
         state.queue.update(&job.id, |j| j.encoder = encoder.to_string());
@@ -188,7 +188,7 @@ fn run(app: &AppHandle, job: &Job, work: &Work, cancel: &AtomicBool) -> Result<P
     };
     let result = (|| match work {
         Work::Proxy { input, duration_ms } => {
-            let enc = pick("h264_amf")?;
+            let enc = pick(ffmpeg::AUTO)?;
             encode(build_proxy(&input.to_string_lossy(), &enc, &part_s), &enc, *duration_ms)
         }
         Work::Export { timeline, preset } => {
@@ -197,7 +197,7 @@ fn run(app: &AppHandle, job: &Job, work: &Work, cancel: &AtomicBool) -> Result<P
             for attempt in 0..3 {
                 let t = target(*preset, total, scale)?;
                 // x264 hits a size target far more accurately than hardware rate control.
-                let enc = pick(if t.max_bytes.is_some() { "libx264" } else { "h264_amf" })?;
+                let enc = pick(if t.max_bytes.is_some() { "libx264" } else { ffmpeg::AUTO })?;
                 encode(build_export(timeline, t, &enc, &part_s)?, &enc, total)?;
                 let size = std::fs::metadata(&part)?.len();
                 match t.max_bytes {

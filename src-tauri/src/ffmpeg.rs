@@ -19,6 +19,8 @@ pub struct EncoderStatus {
     pub label: String,
     /// A real one-frame test encode succeeded, not just "listed by ffmpeg".
     pub works: bool,
+    /// What the user can do about it, where that is known.
+    pub problem: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -29,7 +31,7 @@ pub struct Probe {
     pub version: String,
     pub encoders: Vec<EncoderStatus>,
     pub desktop_duplication: bool,
-    /// Ways to get a display to AMF that work here and never leave the GPU.
+    /// Ways to get a display to a hardware encoder that work here and never leave the GPU.
     pub gpu_grabs: Vec<Grab>,
     pub hybrid_mp4: bool,
     /// Inputs still take `-thread_queue_size`. FFmpeg 9 dropped it, and refuses to start when it is given.
@@ -44,6 +46,9 @@ pub enum Grab {
     VsrcAmf,
     /// Desktop Duplication, converted by AMF on the GPU. Shows the pointer and can run next to the other.
     DdagrabAmf,
+    /// Desktop Duplication straight into NVIDIA's encoder, which converts the colours itself. Shows the pointer. It cannot
+    /// resize, and the card has to be the one the display is connected to.
+    DdagrabNvenc,
     /// Desktop Duplication, copied through system memory. Works with every encoder.
     DdagrabCopy,
     Gdi,
@@ -51,16 +56,35 @@ pub enum Grab {
 
 impl Grab {
     pub fn zero_copy(self) -> bool {
-        matches!(self, Self::VsrcAmf | Self::DdagrabAmf)
+        matches!(self, Self::VsrcAmf | Self::DdagrabAmf | Self::DdagrabNvenc)
     }
 
-    /// FFmpeg source for the two that stay on the GPU. `height` 0 keeps the size of the display.
+    /// Whether frames can go from here to this encoder without leaving the GPU.
+    pub fn feeds(self, encoder: &str) -> bool {
+        match self {
+            Self::VsrcAmf | Self::DdagrabAmf => encoder.ends_with("_amf"),
+            Self::DdagrabNvenc => encoder.ends_with("_nvenc"),
+            _ => false,
+        }
+    }
+
+    /// More flags for the encoder behind a GPU route.
+    pub fn encoder_extras(self) -> &'static [&'static str] {
+        match self {
+            // Fewer frames in flight than the default 16, so less graphics memory. Known to every FFmpeg with these routes.
+            Self::VsrcAmf | Self::DdagrabAmf => &["-async_depth", "4"],
+            _ => &[],
+        }
+    }
+
+    /// FFmpeg source for those that stay on the GPU. `height` 0 keeps the size of the display.
     pub fn gpu_source(self, display: u32, fps: u32, height: u32) -> String {
         let size = if height == 0 { String::new() } else { format!("w=-2:h={height}:") };
         // The colours are spelled out: left alone, AMF tags some conversions as full-range RGB.
         let convert = format!(",vpp_amf={size}format=nv12:color_profile=bt709:out_color_range=studio");
         match self {
             Self::DdagrabAmf => format!("ddagrab=output_idx={display}:framerate={fps}{convert}"),
+            Self::DdagrabNvenc => format!("ddagrab=output_idx={display}:framerate={fps}"),
             _ => {
                 let scale = if height == 0 { "" } else { &convert };
                 format!("vsrc_amf=monitor_index={display}:framerate={fps}:capture_mode=keep_framerate{scale}")
@@ -69,12 +93,14 @@ impl Grab {
     }
 }
 
-/// Fewer frames in flight than the default 16, so less graphics memory. Accepted by every FFmpeg with a GPU grab.
-pub const GPU_ENCODE: [&str; 2] = ["-async_depth", "4"];
+/// Let Holistic pick, see [`resolve_encoder`].
+pub const AUTO: &str = "auto";
 
 const ENCODERS: &[(&str, &str)] = &[
     ("h264_amf", "AMD AMF H.264"),
     ("hevc_amf", "AMD AMF HEVC"),
+    ("h264_nvenc", "NVIDIA NVENC H.264"),
+    ("hevc_nvenc", "NVIDIA NVENC HEVC"),
     ("libx264", "x264 (CPU)"),
     ("h264_mf", "Media Foundation H.264"),
 ];
@@ -134,22 +160,26 @@ pub fn probe(ffmpeg: &Path) -> Result<Probe> {
     let listed = text(ffmpeg, &["-encoders"]);
     let encoders: Vec<EncoderStatus> = ENCODERS
         .iter()
-        .map(|(id, label)| EncoderStatus {
-            id: id.to_string(),
-            label: label.to_string(),
-            works: listed.split_whitespace().any(|w| w == *id) && test_encode(ffmpeg, id),
+        .map(|(id, label)| {
+            let listed = listed.split_whitespace().any(|w| w == *id);
+            let tried = if listed { test_encode(ffmpeg, id) } else { Err(String::new()) };
+            EncoderStatus { id: id.to_string(), label: label.to_string(), works: tried.is_ok(), problem: tried.err().and_then(|log| advice(&log)) }
         })
         .collect();
     let ffprobe = ffmpeg.with_file_name("ffprobe.exe");
     let filters = text(ffmpeg, &["-filters"]);
     let desktop_duplication = filters.contains(" ddagrab ");
-    let amf = encoders.iter().any(|e| e.id == "h264_amf" && e.works);
+    let works = |id: &str| encoders.iter().any(|e| e.id == id && e.works);
     let has = |f: &str| filters.contains(&format!(" {f} "));
-    let gpu_grabs = [(Grab::VsrcAmf, has("vsrc_amf")), (Grab::DdagrabAmf, desktop_duplication)]
-        .into_iter()
-        .filter(|(g, listed)| amf && has("vpp_amf") && *listed && test_gpu_grab(ffmpeg, *g))
-        .map(|(g, _)| g)
-        .collect();
+    let gpu_grabs = [
+        (Grab::VsrcAmf, "h264_amf", has("vsrc_amf") && has("vpp_amf")),
+        (Grab::DdagrabAmf, "h264_amf", desktop_duplication && has("vpp_amf")),
+        (Grab::DdagrabNvenc, "h264_nvenc", desktop_duplication),
+    ]
+    .into_iter()
+    .filter(|(g, encoder, listed)| *listed && works(encoder) && test_gpu_grab(ffmpeg, *g, encoder))
+    .map(|(g, ..)| g)
+    .collect();
     Ok(Probe {
         ffprobe: ffprobe.is_file().then_some(ffprobe),
         desktop_duplication,
@@ -170,28 +200,63 @@ fn accepts(ffmpeg: &Path, options: &[&str]) -> bool {
     process::output(&mut cmd, "capture").is_ok_and(|o| o.status.success())
 }
 
-fn test_encode(ffmpeg: &Path, encoder: &str) -> bool {
-    let args = [
-        "-hide_banner", "-v", "error", "-f", "lavfi", "-i", "color=black:s=640x360:r=30",
-        "-frames:v", "5", "-pix_fmt", "nv12", "-c:v", encoder, "-f", "null", "-",
-    ];
-    process::output(process::command(ffmpeg).args(args), "capture").is_ok_and(|o| o.status.success())
+/// What the tests encode with: the flags of a real capture, as a card may know the encoder but not every flag.
+fn test_flags(encoder: &str) -> Vec<String> {
+    encoder_args(encoder, Rate { mode: RateMode::Cbr, kbps: 5000, cqp: 22 }, 30, true)
 }
 
-/// What AMF accepts depends on the FFmpeg version and the driver, so try it. Frames are discarded.
-fn test_gpu_grab(ffmpeg: &Path, grab: Grab) -> bool {
+/// Returns FFmpeg's messages if it fails.
+fn test_encode(ffmpeg: &Path, encoder: &str) -> std::result::Result<(), String> {
     let mut cmd = process::command(ffmpeg);
-    cmd.args(["-hide_banner", "-v", "error", "-f", "lavfi", "-i", &grab.gpu_source(0, 30, 0)]);
-    cmd.args(["-frames:v", "3", "-c:v", "h264_amf"]).args(GPU_ENCODE).args(["-f", "null", "-"]);
+    cmd.args(["-hide_banner", "-v", "error", "-f", "lavfi", "-i", "color=black:s=640x360:r=30", "-frames:v", "5", "-pix_fmt", "nv12"]);
+    cmd.args(test_flags(encoder)).args(["-f", "null", "-"]);
+    match process::output(&mut cmd, "capture") {
+        Ok(o) if o.status.success() => Ok(()),
+        Ok(o) => Err(String::from_utf8_lossy(&o.stderr).into_owned()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// What a GPU accepts depends on the FFmpeg version and the driver, so try it. Frames are discarded.
+fn test_gpu_grab(ffmpeg: &Path, grab: Grab, encoder: &str) -> bool {
+    let mut cmd = process::command(ffmpeg);
+    cmd.args(["-hide_banner", "-v", "error", "-f", "lavfi", "-i", &grab.gpu_source(0, 30, 0), "-frames:v", "3"]);
+    cmd.args(test_flags(encoder)).args(grab.encoder_extras()).args(["-f", "null", "-"]);
     process::output(&mut cmd, "capture").is_ok_and(|o| o.status.success())
 }
 
-/// Requested encoder if it works, otherwise the best working fallback.
-pub fn resolve_encoder(requested: &str, encoders: &[EncoderStatus]) -> Option<String> {
-    let works = |id: &str| encoders.iter().any(|e| e.id == id && e.works);
-    std::iter::once(requested)
-        .chain(["h264_amf", "libx264", "h264_mf"])
-        .find(|id| works(id))
+/// NVIDIA's drivers from here on leave out the GeForce GTX 900 and 1000, so an FFmpeg that asks for one never works with those.
+const WITHOUT_GTX_1000: f64 = 590.0;
+
+/// The two reasons why an NVIDIA card is there but does not encode. Without such a card FFmpeg cannot load its driver,
+/// which is no problem worth a word.
+fn advice(log: &str) -> Option<String> {
+    if log.contains("does not support the required nvenc API version") {
+        let named = log.split("driver for nvenc is ").nth(1).and_then(|l| l.split_whitespace().next());
+        // FFmpeg 7.1.1 needs 13.0 but calls the driver "(unknown)". Later versions name 570.0 for it.
+        let version = named.filter(|v| v.parse::<f64>().is_ok()).or_else(|| log.contains("Required: 13.0 ").then_some("570.0"));
+        let which = version.map_or("the newest one".to_string(), |v| format!("version {v} or newer"));
+        let out_of_reach = version.and_then(|v| v.parse::<f64>().ok()).is_some_and(|v| v >= WITHOUT_GTX_1000);
+        let old_card = if out_of_reach { " There is none for a GeForce GTX 900 or 1000: use FFmpeg 7.1.1 with those, as the guide explains." } else { "" };
+        return Some(format!("The NVIDIA driver is too old for this FFmpeg. Update it to {which}.{old_card}"));
+    }
+    log.contains("No capable devices found").then(|| "This NVIDIA card has no video encoder that FFmpeg can use.".into())
+}
+
+pub fn on_gpu(encoder: &str) -> bool {
+    encoder.ends_with("_amf") || encoder.ends_with("_nvenc")
+}
+
+/// The requested encoder if it works, otherwise the best one that does. With two graphics cards that is the one the display
+/// is connected to, as its frames need no copy. If neither gets them that way, NVIDIA goes first: AMD may then be no more
+/// than the graphics inside the processor.
+pub fn resolve_encoder(requested: &str, probe: &Probe) -> Option<String> {
+    let works = |id: &str| probe.encoders.iter().any(|e| e.id == id && e.works);
+    let fed = |id: &str| works(id) && probe.gpu_grabs.iter().any(|g| g.feeds(id));
+    let wanted = works(requested).then_some(requested);
+    wanted
+        .or_else(|| ["h264_amf", "h264_nvenc"].into_iter().find(|id| fed(id)))
+        .or_else(|| ["h264_nvenc", "h264_amf", "libx264", "h264_mf"].into_iter().find(|id| works(id)))
         .map(str::to_string)
 }
 
@@ -213,6 +278,20 @@ pub fn encoder_args(encoder: &str, rate: Rate, fps: u32, realtime: bool) -> Vec<
             match mode {
                 RateMode::Cbr => add(&["-rc", "cbr", "-b:v", &kbps, "-maxrate", &kbps, "-bufsize", &kbps]),
                 RateMode::Cqp => add(&["-rc", "cqp", "-qp_i", &q, "-qp_p", &q]),
+            }
+        }
+        ("h264_nvenc" | "hevc_nvenc", mode) => {
+            add(&["-preset", if realtime { "p4" } else { "p5" }, "-tune", "hq"]);
+            if realtime {
+                // Each frame comes out as soon as it is encoded. NVENC otherwise holds some back, and a clip would end early.
+                add(&["-bf", "0", "-delay", "0"]);
+            }
+            if encoder == "h264_nvenc" {
+                add(&["-profile:v", "high"]); // FFmpeg 7 starts with "main"
+            }
+            match mode {
+                RateMode::Cbr => add(&["-rc", "cbr", "-b:v", &kbps, "-maxrate", &kbps, "-bufsize", &kbps]),
+                RateMode::Cqp => add(&["-rc", "constqp", "-qp", &q]),
             }
         }
         ("libx264", mode) => {
@@ -347,19 +426,62 @@ pub fn run(exe: &Path, args: &[String], total_ms: i64, module: &'static str, can
 mod tests {
     use super::*;
 
-    fn enc(list: &[(&str, bool)]) -> Vec<EncoderStatus> {
-        list.iter()
-            .map(|(id, works)| EncoderStatus { id: id.to_string(), label: String::new(), works: *works })
-            .collect()
+    fn pc(works: &[&str], gpu_grabs: &[Grab]) -> Probe {
+        let encoders = ENCODERS
+            .iter()
+            .map(|(id, label)| EncoderStatus { id: id.to_string(), label: label.to_string(), works: works.contains(id), problem: None })
+            .collect();
+        Probe {
+            ffmpeg: "ffmpeg.exe".into(),
+            ffprobe: None,
+            version: String::new(),
+            encoders,
+            desktop_duplication: true,
+            gpu_grabs: gpu_grabs.to_vec(),
+            hybrid_mp4: true,
+            input_queue: false,
+        }
     }
 
     #[test]
     fn encoder_falls_back_cleanly() {
-        let amd = enc(&[("h264_amf", true), ("hevc_amf", true), ("libx264", true)]);
-        assert_eq!(resolve_encoder("hevc_amf", &amd).as_deref(), Some("hevc_amf"));
-        let cpu = enc(&[("h264_amf", false), ("hevc_amf", false), ("libx264", true)]);
-        assert_eq!(resolve_encoder("hevc_amf", &cpu).as_deref(), Some("libx264"));
-        assert_eq!(resolve_encoder("h264_amf", &enc(&[("libx264", false)])), None);
+        let pick = |wanted, p: &Probe| resolve_encoder(wanted, p);
+        let amd = pc(&["h264_amf", "hevc_amf", "libx264"], &[Grab::VsrcAmf, Grab::DdagrabAmf]);
+        assert_eq!(pick("hevc_amf", &amd).as_deref(), Some("hevc_amf"));
+        assert_eq!(pick(AUTO, &amd).as_deref(), Some("h264_amf"));
+        let nvidia = pc(&["h264_nvenc", "hevc_nvenc", "libx264"], &[Grab::DdagrabNvenc]);
+        for wanted in [AUTO, "h264_amf", "hevc_amf", "h264_nvenc"] {
+            assert_eq!(pick(wanted, &nvidia).as_deref(), Some("h264_nvenc"), "{wanted}");
+        }
+        assert_eq!(pick("hevc_nvenc", &nvidia).as_deref(), Some("hevc_nvenc"));
+        assert_eq!(pick("libx264", &nvidia).as_deref(), Some("libx264"), "a choice that works is kept");
+        let cpu = pc(&["libx264"], &[]);
+        assert_eq!(pick("hevc_amf", &cpu).as_deref(), Some("libx264"));
+        assert_eq!(pick("h264_amf", &pc(&[], &[])), None);
+    }
+
+    #[test]
+    fn of_two_graphics_cards_the_one_with_the_display_encodes() {
+        let both = ["h264_amf", "h264_nvenc", "libx264"];
+        let auto = |grabs: &[Grab]| resolve_encoder(AUTO, &pc(&both, grabs)).unwrap();
+        assert_eq!(auto(&[Grab::DdagrabNvenc]), "h264_nvenc", "a Ryzen with its own graphics next to an NVIDIA card");
+        assert_eq!(auto(&[Grab::DdagrabAmf]), "h264_amf", "a laptop whose screen hangs on the AMD part");
+        assert_eq!(auto(&[]), "h264_nvenc");
+    }
+
+    #[test]
+    fn nvidia_problems_come_with_advice() {
+        // As FFmpeg prints them.
+        let old = "[h264_nvenc @ 0000] Driver does not support the required nvenc API version. Required: 13.0 Found: 12.1\n\
+                   [h264_nvenc @ 0000] The minimum required Nvidia driver for nvenc is 570.0 or newer\n";
+        assert_eq!(advice(old).unwrap(), "The NVIDIA driver is too old for this FFmpeg. Update it to version 570.0 or newer.");
+        assert_eq!(advice(&old.replace("570.0", "(unknown)")), advice(old), "FFmpeg 7.1.1");
+        let unheard_of = old.replace("570.0", "(unknown)").replace("13.0", "14.0");
+        assert!(advice(&unheard_of).unwrap().ends_with("Update it to the newest one."));
+        let newest = advice(&old.replace("570.0", "610.00")).unwrap();
+        assert!(newest.contains("610.00 or newer") && newest.contains("GTX 900 or 1000: use FFmpeg 7.1.1"), "{newest}");
+        assert!(advice("[h264_nvenc @ 0000] No capable devices found\n").unwrap().contains("no video encoder"));
+        assert_eq!(advice("[h264_nvenc @ 0000] Cannot load nvcuda.dll\n"), None, "there is no NVIDIA card");
     }
 
     #[test]
@@ -367,9 +489,13 @@ mod tests {
         let cqp = Rate { mode: RateMode::Cqp, kbps: 8000, cqp: 21 };
         assert!(encoder_args("h264_amf", cqp, 60, true).join(" ").contains("-rc cqp -qp_i 21 -qp_p 21"));
         assert!(encoder_args("libx264", cqp, 60, true).join(" ").contains("-crf 21"));
+        let live = encoder_args("h264_nvenc", cqp, 60, true).join(" ");
+        assert!(live.contains("-rc constqp -qp 21") && live.contains("-bf 0 -delay 0") && !live.contains("-b:v"), "{live}");
         let cbr = Rate { mode: RateMode::Cbr, ..cqp };
         let hevc = encoder_args("hevc_amf", cbr, 60, false).join(" ");
         assert!(hevc.contains("-rc cbr -b:v 8000k") && hevc.contains("-g 120") && hevc.contains("-tag:v hvc1"));
+        let nvidia = encoder_args("hevc_nvenc", cbr, 60, false).join(" ");
+        assert!(nvidia.contains("-rc cbr -b:v 8000k -maxrate 8000k") && nvidia.contains("-tag:v hvc1") && !nvidia.contains("-delay"), "{nvidia}");
         assert!(encoder_args("libx264", cbr, 60, false).join(" ").contains("-maxrate 8000k -bufsize 16000k"));
     }
 

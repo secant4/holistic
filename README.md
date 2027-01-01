@@ -129,8 +129,10 @@ If your antivirus itself reports a threat, do not run the file, and do not switc
 - Windows 11, 64-bit
 - WebView2, which is part of Windows 11. The installer adds it if it is missing.
 - Optional: FFmpeg, for recording, replays and exporting. 9.1 or newer is best.
-- AMD graphics cards encode in hardware. With NVIDIA and Intel the processor does it, which costs some performance in games. Holistic has
-  only been tested on a PC with an AMD card so far.
+- AMD and NVIDIA graphics cards encode in hardware, and Holistic picks the right one by itself. NVIDIA needs a current driver, and a
+  GeForce GTX 900 or 1000 [an older FFmpeg](docs/guide.md#older-nvidia-cards). With Intel graphics the processor does it, which costs
+  some performance in games.
+- Holistic has only been tested on a PC with an AMD card so far. [Tell me](https://github.com/secant4/holistic/issues) how it does on NVIDIA.
 
 To remove Holistic, use **Settings > Apps** in Windows. Your clips stay where they are.
 

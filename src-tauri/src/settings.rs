@@ -78,6 +78,7 @@ pub struct Capture {
     /// Output height; 0 keeps the source size.
     pub height: u32,
     pub fps: u32,
+    /// An FFmpeg encoder, or `auto` for whatever fits the graphics card.
     pub encoder: String,
     pub rate_mode: RateMode,
     pub bitrate_kbps: u32,
@@ -282,7 +283,7 @@ impl Default for Capture {
             source: "display:0".into(),
             height: 0,
             fps: 60,
-            encoder: "h264_amf".into(),
+            encoder: crate::ffmpeg::AUTO.into(),
             rate_mode: RateMode::Cbr,
             bitrate_kbps: 20_000,
             cqp: 22,

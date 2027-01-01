@@ -7,6 +7,7 @@ import { navOf } from "../lib/look";
 import { useApp, usePick } from "../lib/store";
 import { useUpdates } from "../lib/updates";
 import { useVersion } from "../lib/version";
+import { encoderName } from "../modules/capture/encoders";
 import { available, VIEWS } from "./modules";
 import { WindowButtons } from "./WindowButtons";
 
@@ -163,7 +164,7 @@ function CaptureState({ quiet }: { quiet?: boolean }) {
 function WorkState() {
   const { capture, settings, queue } = usePick("capture", "settings", "queue");
   const parts: ReactNode[] = [];
-  if (settings!.modules.capture) parts.push(<span key="e">Encoder {capture?.encoder || settings!.capture.encoder}</span>);
+  if (settings!.modules.capture) parts.push(<span key="e">Encoder: {capture?.encoder || settings!.capture.encoder !== "auto" ? encoderName(capture?.encoder || settings!.capture.encoder) : "automatic"}</span>);
   if (settings!.modules.editor && queue > 0) parts.push(<span key="q">{queue} in the export queue</span>);
   return <span className="flex items-center justify-end gap-4">{parts}</span>;
 }

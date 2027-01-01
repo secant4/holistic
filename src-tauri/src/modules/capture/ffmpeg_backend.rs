@@ -1,5 +1,5 @@
 //! Real capture through the FFmpeg CLI.
-//! On AMD cards display frames stay on the GPU from capture to encoder (see `Grab`); other routes are fallbacks.
+//! On AMD and NVIDIA cards display frames stay on the GPU from capture to encoder (see `Grab`); other routes are fallbacks.
 //! Windows use GDI. Sound comes from `audio.rs` through named pipes, one track per source.
 //! The replay buffer reads FFmpeg's encoded output into memory (`ring.rs`) and is saved without re-encoding.
 use super::{
@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     error::{AppError, Result},
-    ffmpeg::{encoder_args, last_line, resolve_encoder, Grab, Probe, written_seconds, Rate, GPU_ENCODE},
+    ffmpeg::{encoder_args, last_line, resolve_encoder, Grab, Probe, written_seconds, Rate},
     process::{self, Tracked},
     settings::{Capture, RateMode},
 };
@@ -130,7 +130,7 @@ impl FfmpegBackend {
     }
 
     fn encoder(&self, cfg: &Capture) -> Result<String> {
-        resolve_encoder(&cfg.encoder, &self.probe.encoders).ok_or_else(|| AppError::msg("No working video encoder found"))
+        resolve_encoder(&cfg.encoder, &self.probe).ok_or_else(|| AppError::msg("No working video encoder found"))
     }
 }
 
@@ -149,12 +149,17 @@ fn title_args(tracks: &[&str]) -> Vec<String> {
 }
 
 /// Routes to try, best first. Only one `VsrcAmf` can exist, so it is left to the replay buffer, and it is skipped
-/// wherever the mouse pointer matters.
-fn routes(source: &str, encoder: &str, probe: &Probe, pointer: bool) -> Vec<Grab> {
-    if !source.starts_with("display:") {
+/// wherever the mouse pointer matters. NVIDIA's route cannot resize.
+fn routes(cfg: &Capture, encoder: &str, probe: &Probe, pointer: bool) -> Vec<Grab> {
+    if !cfg.source.starts_with("display:") {
         return vec![Grab::Gdi];
     }
-    let gpu = probe.gpu_grabs.iter().filter(|g| encoder.ends_with("_amf") && !(pointer && **g == Grab::VsrcAmf));
+    let fits = |g: &Grab| match g {
+        Grab::VsrcAmf => !pointer,
+        Grab::DdagrabNvenc => cfg.height == 0,
+        _ => true,
+    };
+    let gpu = probe.gpu_grabs.iter().filter(|g| g.feeds(encoder) && fits(g));
     gpu.copied().chain(probe.desktop_duplication.then_some(Grab::DdagrabCopy)).chain([Grab::Gdi]).collect()
 }
 
@@ -167,10 +172,12 @@ fn capture_args(cfg: &Capture, encoder: &str, grab: Grab, rate: Rate, audio: &[(
     // FFmpeg would otherwise hold back some 20 frames to guess a rate we already know. Audio opens after that, so
     // it would end up a third of a second ahead of the picture.
     a.extend(["-probesize", "32", "-analyzeduration", "0", "-fpsprobesize", "0"].map(String::from));
-    let scale = match cfg.height {
-        0 => "scale=trunc(iw/2)*2:trunc(ih/2)*2".to_string(),
-        h => format!("scale=-2:{h}:flags=bicubic"),
+    let size = match cfg.height {
+        0 => "trunc(iw/2)*2:trunc(ih/2)*2".to_string(),
+        h => format!("-2:{h}:flags=bicubic"),
     };
+    // Left alone, this step uses the colours of old TV sets and does not say so, and players then guess wrong.
+    let scale = format!("scale={size}:out_color_matrix=bt709:out_range=tv");
     let fps = cfg.fps.to_string();
     let filter = match cfg.source.split_once(':') {
         Some(("display", n)) => {
@@ -212,9 +219,7 @@ fn capture_args(cfg: &Capture, encoder: &str, grab: Grab, rate: Rate, audio: &[(
     // Constant rate: editors and the replay buffer both rely on evenly spaced frames.
     a.extend(["-fps_mode".into(), "cfr".into(), "-r".into(), fps]);
     a.extend(encoder_args(encoder, rate, cfg.fps, true));
-    if grab.zero_copy() {
-        a.extend(GPU_ENCODE.map(String::from));
-    }
+    a.extend(grab.encoder_extras().iter().map(|s| s.to_string()));
     if !audio.is_empty() {
         a.extend(["-c:a", "aac", "-b:a", "160k"].map(String::from));
     }
@@ -233,7 +238,7 @@ impl FfmpegBackend {
     /// Start on the best route that works. Another program may hold the one AMD capture, or a driver may refuse.
     fn launch(&self, cfg: &Capture, encoder: &str, rate: Rate, pointer: bool, output: &[String], buffer: bool) -> Result<(Session, Grab, SharedRing, Vec<&'static str>)> {
         let mut failure = AppError::msg("Nothing can capture this source");
-        for grab in routes(&cfg.source, encoder, &self.probe, pointer) {
+        for grab in routes(cfg, encoder, &self.probe, pointer) {
             let audio = open_audio(cfg)?;
             let inputs: Vec<_> = audio.iter().map(|f| (f.title, f.pipe.as_str())).collect();
             let mut args = capture_args(cfg, encoder, grab, rate, &inputs, self.probe.input_queue)?;
@@ -363,7 +368,7 @@ mod tests {
             ffmpeg: "ffmpeg.exe".into(),
             ffprobe: None,
             version: String::new(),
-            encoders: vec![EncoderStatus { id: "h264_amf".into(), label: String::new(), works: true }],
+            encoders: vec![EncoderStatus { id: "h264_amf".into(), label: String::new(), works: true, problem: None }],
             desktop_duplication,
             gpu_grabs,
             hybrid_mp4: true,
@@ -397,11 +402,65 @@ mod tests {
     fn routes_prefer_the_gpu_and_always_have_a_fallback() {
         use Grab::*;
         let p = probe(vec![VsrcAmf, DdagrabAmf], true);
-        assert_eq!(routes("display:0", "h264_amf", &p, false), [VsrcAmf, DdagrabAmf, DdagrabCopy, Gdi]);
-        assert_eq!(routes("display:0", "h264_amf", &p, true), [DdagrabAmf, DdagrabCopy, Gdi]);
-        assert_eq!(routes("display:0", "libx264", &p, false), [DdagrabCopy, Gdi]);
-        assert_eq!(routes("window:Game", "h264_amf", &p, false), [Gdi]);
-        assert_eq!(routes("display:0", "h264_amf", &probe(vec![], false), false), [Gdi]);
+        let on = |source: &str, height| Capture { source: source.into(), height, ..Default::default() };
+        let (full, small, window) = (on("display:0", 0), on("display:0", 720), on("window:Game", 0));
+        assert_eq!(routes(&full, "h264_amf", &p, false), [VsrcAmf, DdagrabAmf, DdagrabCopy, Gdi]);
+        assert_eq!(routes(&small, "h264_amf", &p, true), [DdagrabAmf, DdagrabCopy, Gdi]);
+        assert_eq!(routes(&full, "libx264", &p, false), [DdagrabCopy, Gdi]);
+        assert_eq!(routes(&window, "h264_amf", &p, false), [Gdi]);
+        assert_eq!(routes(&full, "h264_amf", &probe(vec![], false), false), [Gdi]);
+        let nvidia = probe(vec![DdagrabNvenc], true);
+        for pointer in [false, true] {
+            assert_eq!(routes(&full, "hevc_nvenc", &nvidia, pointer), [DdagrabNvenc, DdagrabCopy, Gdi]);
+            assert_eq!(routes(&small, "h264_nvenc", &nvidia, pointer), [DdagrabCopy, Gdi]);
+        }
+        assert_eq!(routes(&full, "h264_amf", &nvidia, false), [DdagrabCopy, Gdi], "a route only leads to its own encoder");
+        assert_eq!(routes(&window, "h264_nvenc", &nvidia, false), [Gdi]);
+    }
+
+    #[test]
+    fn nvidia_gets_the_display_without_a_copy() {
+        let cfg = Capture::default();
+        let replay = capture_args(&cfg, "h264_nvenc", Grab::DdagrabNvenc, replay_rate(&cfg), &[], false).unwrap().join(" ");
+        assert!(replay.contains("-i ddagrab=output_idx=0:framerate=60 -map"), "{replay}");
+        assert!(replay.contains("-c:v h264_nvenc") && replay.contains("-rc cbr -b:v 10000k"), "{replay}");
+        // That flag is AMD's. FFmpeg would refuse to start.
+        assert!(!replay.contains("-async_depth") && !replay.contains("hwdownload") && !replay.contains("-vf"), "{replay}");
+        let small = line(&Capture { height: 720, ..cfg }, "h264_nvenc", Grab::DdagrabCopy);
+        assert!(small.contains("scale=-2:720:flags=bicubic:out_color_matrix=bt709:out_range=tv,format=nv12"), "{small}");
+    }
+
+    /// Needs FFmpeg and a display, but no NVIDIA card. Without one, every command line must get as far as loading the driver:
+    /// FFmpeg reads all flags and sets up the picture before that. With one, all of it has to work.
+    #[test]
+    #[ignore]
+    fn hardware_nvidia_command_lines() {
+        let (_, backend) = hardware();
+        let probe = &backend.probe;
+        let card = probe.encoders.iter().any(|e| e.id == "h264_nvenc" && e.works);
+        println!("NVIDIA encoder: {card}");
+        for encoder in ["h264_nvenc", "hevc_nvenc"] {
+            for (grab, height) in [(Grab::DdagrabNvenc, 0), (Grab::DdagrabCopy, 0), (Grab::DdagrabCopy, 720), (Grab::Gdi, 0)] {
+                for rate_mode in [RateMode::Cbr, RateMode::Cqp] {
+                    let cfg = Capture { height, rate_mode, ..Default::default() };
+                    let mut args = capture_args(&cfg, encoder, grab, rate(&cfg), &[], probe.input_queue).unwrap();
+                    args.extend(["-nostdin", "-t", "0.3", "-f", "null", "-"].map(String::from));
+                    let out = process::output(process::command(&probe.ffmpeg).args(&args), "capture").unwrap();
+                    let log = String::from_utf8_lossy(&out.stderr);
+                    let fine = if card { out.status.success() } else { log.contains("Cannot load nvcuda.dll") };
+                    assert!(fine, "{encoder} {grab:?} {height} {rate_mode:?}: {log}");
+                }
+            }
+            // The editor's exports have flags of their own.
+            for mode in [RateMode::Cbr, RateMode::Cqp] {
+                let mut cmd = process::command(&probe.ffmpeg);
+                cmd.args(["-v", "error", "-nostdin", "-f", "lavfi", "-i", "color=black:s=1280x720:r=60", "-t", "0.3", "-vf", "format=yuv420p"]);
+                cmd.args(encoder_args(encoder, Rate { mode, kbps: 16_000, cqp: 20 }, 60, false)).args(["-f", "null", "-"]);
+                let out = process::output(&mut cmd, "capture").unwrap();
+                let log = String::from_utf8_lossy(&out.stderr);
+                assert!(if card { out.status.success() } else { log.contains("Cannot load nvcuda.dll") }, "{encoder} export {mode:?}: {log}");
+            }
+        }
     }
 
     fn hardware() -> (std::path::PathBuf, FfmpegBackend) {
@@ -418,9 +477,9 @@ mod tests {
         let probe = &backend.probe;
         println!("stays on the GPU: {:?}", probe.gpu_grabs);
         for e in probe.encoders.iter().filter(|e| e.works) {
-            for grab in routes("display:0", &e.id, probe, false).into_iter().filter(|g| *g != Grab::Gdi) {
-                for (height, fps) in [(0, 60), (720, 30)] {
-                    let cfg = Capture { height, fps, ..Default::default() };
+            for (height, fps) in [(0, 60), (720, 30)] {
+                let cfg = Capture { height, fps, ..Default::default() };
+                for grab in routes(&cfg, &e.id, probe, false).into_iter().filter(|g| *g != Grab::Gdi) {
                     let mut args = capture_args(&cfg, &e.id, grab, rate(&cfg), &[], probe.input_queue).unwrap();
                     args.extend(["-nostdin", "-progress", "pipe:1", "-t", "1", "-f", "null", "-"].map(String::from));
                     let out = process::output(process::command(&probe.ffmpeg).args(&args), "capture").unwrap();
@@ -509,9 +568,10 @@ mod tests {
         backend.start_replay(&replay).unwrap();
         let info = backend.replay_info().unwrap();
         let window = "window:HolisticSync";
+        let encoder = backend.encoder(&Capture::default()).unwrap();
         let mut starting = vec![];
         for (name, source, grab) in [
-            ("ddagrab gpu", "display:0", Grab::DdagrabAmf),
+            ("ddagrab gpu", "display:0", if encoder.ends_with("_nvenc") { Grab::DdagrabNvenc } else { Grab::DdagrabAmf }),
             ("ddagrab copy", "display:0", Grab::DdagrabCopy),
             ("gdi display", "display:0", Grab::Gdi),
             ("gdi window", window, Grab::Gdi),
@@ -522,7 +582,7 @@ mod tests {
             let cfg = Capture { source: source.into(), fps: 60, ..Default::default() };
             let feeds = open_audio(&cfg).unwrap();
             let audio: Vec<_> = feeds.iter().map(|f| (f.title, f.pipe.as_str())).collect();
-            let mut args = capture_args(&cfg, "h264_amf", grab, rate(&cfg), &audio, backend.probe.input_queue).unwrap();
+            let mut args = capture_args(&cfg, &encoder, grab, rate(&cfg), &audio, backend.probe.input_queue).unwrap();
             if let Some(vf) = args.iter().position(|a| a == "-vf").filter(|_| source != window) {
                 args[vf + 1].push_str(",crop=256:144:4:4");
             }

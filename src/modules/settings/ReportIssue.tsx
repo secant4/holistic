@@ -6,6 +6,7 @@ import { api } from "../../lib/ipc";
 import { asText, diagnostics, issueLink, type Facts, type Report } from "../../lib/report";
 import { useApp, usePick } from "../../lib/store";
 import { useVersion } from "../../lib/version";
+import { encoderFact } from "../capture/encoders";
 import { badges } from "../deskctrl/battery";
 
 /** Reads once when it opens. Windows is asked about mice and keyboards, the devices themselves are not. */
@@ -14,11 +15,13 @@ function useFacts(): Facts {
   const version = useVersion();
   const [pc, setPc] = useState({ os: "Windows", arch: "" });
   const [found, setFound] = useState<Pick<Facts, "devices" | "badges">>({ devices: [], badges: [] });
+  const [auto, setAuto] = useState("");
   useEffect(() => {
+    if (settings!.modules.capture) void api.diagnostics().then((d) => setAuto(d.autoEncoder ?? ""), () => {});
     void api.system().then(setPc, () => {});
     if (settings!.modules.deskctrl) void api.desk.battery("windows").then(({ devices }) => setFound({ devices, badges: devices.map((d) => badges(d, false, false).map((b) => b.text).join(", ")) }), () => {});
   }, []);
-  return { version, ...pc, ...found, view: `Settings, ${tab}`, appearance: settings!.appearance, eco: settings!.general.ecoMode, encoder: capture?.encoder || settings!.capture.encoder };
+  return { version, ...pc, ...found, view: `Settings, ${tab}`, appearance: settings!.appearance, eco: settings!.general.ecoMode, encoder: encoderFact(settings!.capture.encoder, capture?.encoder ?? "", auto) };
 }
 
 export function ReportIssue({ onClose }: { onClose: () => void }) {

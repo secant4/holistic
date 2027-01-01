@@ -48,7 +48,7 @@ update of Windows or a driver, and nobody promises support or fixes. Keep a back
 ## 4. No affiliation
 
 Holistic is an independent project. It is not affiliated with, endorsed by or sponsored by Razer, AULA, Riot Games, Discord, Microsoft,
-AMD, Epic Games, GamerPower, CheapShark or any other company named in the app or in this repository. Their names and trademarks belong to
+AMD, NVIDIA, Epic Games, GamerPower, CheapShark or any other company named in the app or in this repository. Their names and trademarks belong to
 them and are used only to say what Holistic works with.
 
 ## 5. Limitation of liability
