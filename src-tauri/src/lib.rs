@@ -1,3 +1,4 @@
+mod autostart;
 mod clipboard;
 mod db;
 mod eco;
@@ -169,6 +170,11 @@ fn apply(app: &AppHandle, old: Option<&Settings>) -> Vec<String> {
     if let Err(e) = snapback::sync_watcher(app) {
         warnings.push(e.to_string());
     }
+    if old.is_some_and(|o| o.general.start_with_windows != s.general.start_with_windows) {
+        if let Err(e) = autostart::set(s.general.start_with_windows) {
+            warnings.push(e.to_string());
+        }
+    }
     if old.is_none_or(|o| o.modules.deskctrl != s.modules.deskctrl) {
         restart_desk_worker(app);
     }
@@ -239,7 +245,11 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
 pub fn run() {
     let mut builder = tauri::Builder::default();
     if paths::sandbox_dir().is_none() {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)));
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if !args.iter().any(|a| a == autostart::TRAY_ARG) {
+                tray::show(app);
+            }
+        }));
     }
     builder
         .plugin(tauri_plugin_dialog::init())
@@ -249,13 +259,28 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let db = db::Db::open(&paths::data_dir().join("holistic.db"))?;
+            // After an update the installer passes on how the old version was started, but the user is waiting for the window.
+            let updated = update::just_installed(&db);
+            let in_tray = !updated && std::env::args_os().any(|a| a == autostart::TRAY_ARG);
             app.manage(AppState::new(db));
             let handle = app.handle();
+            let state = handle.state::<AppState>();
+            let mut settings = state.settings();
+            let on = autostart::check(settings.general.start_with_windows);
+            if on != settings.general.start_with_windows {
+                settings.general.start_with_windows = on;
+                state.set_settings(settings)?;
+            }
             tray::build(handle)?;
-            open_window(handle)?;
+            if in_tray {
+                state.set_hidden(true);
+            } else {
+                open_window(handle)?;
+            }
             // Hotkey conflicts at startup are shown once the UI is listening.
             let warnings = apply(handle, None);
             app.manage(StartupWarnings(warnings));
+            capture::arm_on_start(handle, in_tray);
             tauri::async_runtime::spawn(telemetry::run(handle.clone()));
             Ok(())
         })

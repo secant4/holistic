@@ -111,6 +111,8 @@ const ITEMS: Item[] = [
 
   { id: "updates", tab: "General", group: "Updates", label: "Check for updates", keywords: "update upgrade new version release download install restart github about", render: () => <Updates /> },
   toggle({ id: "check-updates", tab: "General", group: "Updates", label: "Check for updates on startup", hint: "One small request to GitHub each time Holistic starts, none after that. Skipped in Eco Mode.", keywords: "automatic auto update version internet" }, (s) => s.general.checkUpdates, (s, v) => void (s.general.checkUpdates = v)),
+  toggle({ id: "start-with-windows", tab: "General", group: "Startup", label: "Start with Windows", hint: "Opens in the tray when you sign in, without a window. Windows lists it under Settings > Apps > Startup.", keywords: "autostart boot login sign in launch automatic tray" }, (s) => s.general.startWithWindows, (s, v) => void (s.general.startWithWindows = v)),
+  toggle({ id: "replay-on-start", tab: "General", group: "Startup", label: "Turn on the replay buffer at start", hint: "Each time Holistic starts, with the screen, sound and microphone chosen in Capture. It stays in memory until you save a clip.", keywords: "snapback replay instant clip automatic autostart arm boot capture" }, (s) => s.capture.replayOnStart, (s, v) => void (s.capture.replayOnStart = v), (s) => !s.modules.capture),
   moduleToggle("snapback", "Clip library and folder watching"),
   moduleToggle("editor", "Timeline, proxies and exports"),
   moduleToggle("capture", "Recording, replay buffer and global hotkeys"),

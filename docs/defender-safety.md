@@ -13,7 +13,7 @@ would need it.
 | Firmware updates, key maps or macros sent to a device | Only battery, DPI, polling rate, sleep time and the choice of an onboard profile are supported. |
 | Changing a device on its own | Every change is listed first and waits for your click on **Change device**. |
 | Ending or changing other programs | If a mouse maker's software is in the way, Holistic says so and leaves it running. |
-| Autostart entries, scheduled tasks, hidden processes | Holistic runs when you start it, and shows a tray icon while it does. |
+| Services, scheduled tasks, hidden processes | Holistic runs when you start it, or at sign-in if you switched that on, and always shows a tray icon. |
 | Packers, obfuscation, code loaded or changed at run time | The program is a normal Rust build. An update is a normal installer, and only runs after you click **Install & Restart**. |
 
 ## What it does that can look unusual
@@ -40,6 +40,11 @@ would need it.
   nor installs OpenRGB or the driver OpenRGB may use.
 - **List USB devices** is off until you click it. It lists names and ids and sends nothing to the device.
 - **The "Clipped 30s" banner** is an ordinary topmost window that ignores clicks, not an overlay in the game.
+- **Start with Windows** is off until you switch it on in **Settings > General**. Holistic then writes one value, `Holistic`, under
+  `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Windows shows it under **Settings > Apps > Startup**, and a switch set to
+  off there wins. Switching it off in Holistic, or uninstalling, removes the value.
+- **The replay buffer at start** is a switch of its own and also off at first. With it, the screen and the chosen sound and microphone are kept
+  in memory from the moment Holistic starts. The tray icon says when the buffer is on.
 - **Updates**: when it starts, Holistic asks GitHub once whether there is a new version, unless Eco Mode is on or the switch in
   **Settings > General** is off. An update is downloaded from Holistic's releases, checked against the key built into the program, and started
   as a normal installer with your rights. Without the right signature it is thrown away.

@@ -24,6 +24,7 @@ game, lets you cut it, and puts a version that fits Discord on your clipboard.
 - **Ctrl+Alt+F9** records for as long as you like, at up to 120 frames per second.
 - Desktop sound and microphone get their own tracks.
 - It carries on in the tray, so you can close the window while you play. A chime and a small banner tell you that a clip was saved.
+- If you like, Holistic starts with Windows and has the replay buffer running before you open a game.
 
 ### Snapback: find it again
 

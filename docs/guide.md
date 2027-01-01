@@ -43,6 +43,8 @@ replays need more memory. If the limit is too low, Holistic says so and offers t
 **Good to know**
 
 - The buffer is off after each start of Holistic. Switch it on before you play, here or in the tray menu.
+- To have it always ready, open **Settings > General** and switch on **Start with Windows** and **Turn on the replay buffer at start**.
+  Holistic then waits in the tray after you sign in, with the buffer running. If you chose a microphone in Capture, it is kept in memory too.
 - It lives in memory. What you don't save is gone, and nothing is written to your drive.
 - A game in exclusive fullscreen hides the banner. The chime still plays. Borderless fullscreen shows both.
 - The sound is everything you hear, including voice chat. Ask your friends before you share their voices.
@@ -207,6 +209,7 @@ affected. It is a good choice for older PCs, and for laptops on battery.
 | **The game gets slower while recording** | With NVIDIA and Intel graphics the processor does the work. Choose 30 frames per second or a lower resolution. |
 | **No sound** | Check **Desktop audio** in Capture. It has to be the device you listen on. |
 | **The clip is shorter than I set** | The memory limit was reached, or the buffer had not been on for long enough. Capture shows how many seconds fit. |
+| **The buffer is not on after starting the PC** | Give it a minute, as screens and microphones can take a moment. Then check **Settings > Apps > Startup** in Windows: Holistic has to be on there. |
 | **A clip is missing** | Click the round arrow in Snapback to scan the folders again. |
 | **The mouse pointer is missing in replays** | Switch on **Show the mouse pointer in replays** in Capture. |
 | **Windows warns about the installer** | See [the explanation in the README](../README.md#windows-says-windows-protected-your-pc). |

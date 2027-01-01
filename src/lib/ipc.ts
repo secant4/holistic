@@ -20,7 +20,7 @@ export type SoundProfile = "pom" | "tactile" | "muted";
 export type SourceKind = "game" | "desktop" | "browser" | "unknown";
 
 export interface Settings {
-  general: { ecoMode: boolean; transparency: boolean; railCollapsed: boolean; closeToTray: boolean; freeWindowInGame: boolean; checkUpdates: boolean };
+  general: { ecoMode: boolean; transparency: boolean; railCollapsed: boolean; closeToTray: boolean; freeWindowInGame: boolean; checkUpdates: boolean; startWithWindows: boolean };
   modules: Record<ModuleId, boolean>;
   paths: {
     recordings: string; clips: string; proxies: string;
@@ -30,7 +30,7 @@ export interface Settings {
     source: string; height: number; fps: number; encoder: string; rateMode: "cbr" | "cqp";
     bitrateKbps: number; cqp: number; desktopAudio: string; mic: string;
     replaySeconds: number; replayKbps: number; replayMemoryMb: number; replayPointer: boolean;
-    clipBanner: boolean;
+    clipBanner: boolean; replayOnStart: boolean;
   };
   hotkeys: { record: string; clip: string };
   froobies: {

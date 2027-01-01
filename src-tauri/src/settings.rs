@@ -34,6 +34,8 @@ pub struct General {
     pub free_window_in_game: bool,
     /// Ask GitHub once when Holistic starts.
     pub check_updates: bool,
+    /// Open in the tray at sign-in. The entry in Windows decides; this follows it, see `autostart.rs`.
+    pub start_with_windows: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -92,6 +94,8 @@ pub struct Capture {
     pub replay_pointer: bool,
     /// "Clipped 30s" on top of whatever is on screen when a clip is saved.
     pub clip_banner: bool,
+    /// Switch the replay buffer on whenever Holistic starts.
+    pub replay_on_start: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -238,7 +242,7 @@ impl Default for Sound {
 }
 impl Default for General {
     fn default() -> Self {
-        Self { eco_mode: false, transparency: true, rail_collapsed: false, close_to_tray: true, free_window_in_game: true, check_updates: true }
+        Self { eco_mode: false, transparency: true, rail_collapsed: false, close_to_tray: true, free_window_in_game: true, check_updates: true, start_with_windows: false }
     }
 }
 impl Default for Modules {
@@ -289,6 +293,7 @@ impl Default for Capture {
             replay_memory_mb: 48,
             replay_pointer: false,
             clip_banner: true,
+            replay_on_start: false,
         }
     }
 }
@@ -389,6 +394,7 @@ mod tests {
         let s = serde_json::from_str::<Settings>(old).unwrap().sanitized();
         assert!(s.general.eco_mode && !s.modules.deskctrl && s.modules.editor && s.deskctrl.hid_enabled);
         assert_eq!((s.capture.replay_seconds, s.appearance.theme.as_str(), s.capture.clip_banner), (60, "liquid", true));
+        assert!(!s.general.start_with_windows && !s.capture.replay_on_start, "both wait for the user to ask");
         let new = serde_json::to_string(&s).unwrap();
         assert!(new.contains("deskctrl") && !new.contains("deckctrl"));
         assert_eq!(serde_json::from_str::<Settings>(&new).unwrap(), s);

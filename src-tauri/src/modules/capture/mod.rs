@@ -36,6 +36,10 @@ const HARD_MIN_FREE_GB: f64 = 1.0;
 const REPLAY_RETRIES: u32 = 5;
 /// Seconds the window has to be out of sight during a capture before it is closed to the tray.
 const FREE_WINDOW_AFTER: u32 = 10;
+/// Seconds before each look at the replay buffer after a start that should switch it on.
+const ARM_AFTER: [u64; 5] = [0, 5, 10, 20, 30];
+/// How many of those wait for the chosen encoder at sign-in, before the next best one will do.
+const WAIT_FOR_ENCODER: usize = 3;
 
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,6 +79,8 @@ pub struct CaptureManager {
     /// Serialises start/stop/arm so a hotkey and a click cannot interleave.
     op: Mutex<()>,
     monitoring: AtomicBool,
+    /// The user or a shutdown has decided about the replay buffer, so the start leaves it alone.
+    decided: AtomicBool,
     /// Which programs were in front during the capture.
     watch: Mutex<Watch>,
 }
@@ -255,6 +261,51 @@ pub fn set_replay(app: &AppHandle, on: bool) -> Result<CaptureStatus> {
     Ok(publish(app))
 }
 
+/// The chosen encoder works here and, for AMD, gets its frames without leaving the GPU.
+fn encoder_ready(state: &AppState) -> bool {
+    let wanted = state.settings().capture.encoder;
+    state.require_ffmpeg().is_ok_and(|p| {
+        p.encoders.iter().any(|e| e.id == wanted && e.works) && (!wanted.ends_with("_amf") || !p.gpu_grabs.is_empty())
+    })
+}
+
+/// Switches the replay buffer on without a click, if the user wants that. Right after signing in, the graphics driver, a
+/// display or a USB microphone may not be there yet, or go away once more, so this looks again for about a minute.
+pub fn arm_on_start(app: &AppHandle, signing_in: bool) {
+    let s = app.state::<AppState>().settings();
+    if !s.modules.capture || !s.capture.replay_on_start {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let state = app.state::<AppState>();
+        let mut problem = None;
+        for (i, seconds) in ARM_AFTER.into_iter().enumerate() {
+            std::thread::sleep(Duration::from_secs(seconds));
+            if state.capture.decided.load(Ordering::SeqCst) {
+                return;
+            }
+            if state.capture.flags().0 {
+                continue;
+            }
+            // What was found too early would otherwise keep the GPU out of it until the next start.
+            if signing_in && i < WAIT_FOR_ENCODER && !encoder_ready(&state) {
+                state.forget_ffmpeg();
+                continue;
+            }
+            problem = set_replay(&app, true).err();
+            if problem.is_some() {
+                state.forget_ffmpeg();
+            }
+        }
+        // Nobody would notice a buffer that is off until a clip is missing, so open the window, which says why.
+        if let Some(e) = problem.filter(|_| !state.capture.flags().0) {
+            report(&app, Err(e));
+            tray::show(&app);
+        }
+    });
+}
+
 /// Renames a finished recording after the game in it. Another program may hold the file; then it keeps its name.
 fn name_after_game(path: PathBuf, origin: &Origin) -> PathBuf {
     let old = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -386,6 +437,7 @@ fn monitor(app: &AppHandle) {
 /// Finish files cleanly; used when the module is disabled and on exit.
 pub fn shutdown(app: &AppHandle) {
     let state = app.state::<AppState>();
+    state.capture.decided.store(true, Ordering::SeqCst);
     if state.capture.with(|i| i.status.state == RecState::Recording) {
         let _ = stop(app);
     }
@@ -443,9 +495,13 @@ fn report(app: &AppHandle, r: Result<()>) {
 pub fn from_tray(app: &AppHandle, id: &str) {
     let (app, id) = (app.clone(), id.to_string());
     std::thread::spawn(move || {
-        let (armed, recording) = app.state::<AppState>().capture.flags();
+        let capture = &app.state::<AppState>().capture;
+        let (armed, recording) = capture.flags();
         let result = match id.as_str() {
-            "replay" => set_replay(&app, !armed).map(drop),
+            "replay" => {
+                capture.decided.store(true, Ordering::SeqCst);
+                set_replay(&app, !armed).map(drop)
+            }
             "clip" => save_clip(&app).map(drop),
             "record" if recording => stop(&app).map(drop),
             "record" => start(&app).map(drop),
@@ -519,6 +575,7 @@ pub fn capture_stop(app: AppHandle) -> Result<CaptureStatus> {
 
 #[tauri::command(async)]
 pub fn capture_set_replay(app: AppHandle, on: bool) -> Result<CaptureStatus> {
+    app.state::<AppState>().capture.decided.store(true, Ordering::SeqCst);
     set_replay(&app, on)
 }
 

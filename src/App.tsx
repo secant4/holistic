@@ -34,6 +34,8 @@ function useBackend() {
         const [capture, sample, jobs, warnings] = await Promise.all([api.capture.status(), api.lastSample(), api.editor.jobs(), api.startupWarnings()]);
         useApp.setState({ capture, sample, queue: pending(jobs) });
         warnings.forEach((w) => toast(w, "error"));
+        // It should have come on with Holistic and did not. Without a click there was nobody to tell.
+        if (boot.settings.capture.replayOnStart && !capture.replayArmed && capture.error) toast(`The replay buffer is off. ${capture.error}`, "error");
         // Once per real start, after everything else. Coming back from the tray is none.
         if (!view) setTimeout(() => void checkOnStart(), 5000);
       } catch (e) {

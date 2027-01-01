@@ -74,6 +74,13 @@ engine does. `tray.rs` builds it again on demand. While a capture runs, a window
 fullscreen program for ten seconds is closed the same way. Creating a window must not happen inside an event handler:
 WebView2 would wait for the thread it blocks.
 
+**Starting with Windows.** `autostart.rs` keeps one value under the user's `Run` key, with `--tray`, so no window and no WebView2 process is
+made at sign-in. The value itself decides, not the saved setting: whoever deletes it elsewhere does not get it back, and only a path that no
+longer exists is corrected. The replay buffer has its own switch. Right after signing in, a graphics driver, a display or a USB microphone may
+be missing, so `arm_on_start` looks five times within 65 s, and at first waits for the chosen encoder instead of settling for the processor.
+If it still fails, the window opens and says why. The updater hands the old program's arguments to the new one, so `update.rs` leaves a note
+that the next start needs its window.
+
 **Game or desktop.** While a capture runs, the program in front is looked at once a second. A clip counts as a game clip when a
 game was in front for at least a fifth of it. Games are known by a store's library folder, a short list of titles, engine files next to
 the program, or the list Windows keeps for its Game Bar. Anything else stays "unknown" instead of guessing.
