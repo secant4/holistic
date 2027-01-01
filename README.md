@@ -1,6 +1,6 @@
 # Holistic
 
-One lightweight Windows 11 app for your clips, your gear and free games.
+A lightweight Windows 11 desktop suite for your clips, your gear and free games.
 
 ![The start screen](docs/home.png)
 
@@ -11,13 +11,15 @@ One lightweight Windows 11 app for your clips, your gear and free games.
 - **Froobies**: free games and good deals from GamerPower, Epic Games and CheapShark.
 
 Eight themes, a movable dock or rail, and an Eco Mode for when your game needs everything. In the tray, with nothing running,
-it uses about 5 MB of memory. Everything stays on your PC: no account, no telemetry sent anywhere.
+it uses about 5 MB of memory. Your clips, projects and profiles stay on your PC. There is no account, and Holistic sends no telemetry
+([what does go online](USER_AGREEMENT.md#2-local-first-and-your-privacy)).
 
 ## Install
 
-1. Download `Holistic_<version>_x64-setup.exe` from the [latest release](../../releases/latest).
-2. Run it. It needs no admin rights and adds Holistic to the Start menu.
-3. For recording and exporting, install FFmpeg once, in a terminal:
+1. Download `Holistic_<version>_x64-setup.exe` and `SHA256SUMS.txt` from the [latest release](../../releases/latest).
+2. Check the download, as shown below. This is optional, but quick.
+3. Run the installer. It needs no admin rights and adds Holistic to the Start menu.
+4. For recording and exporting, install FFmpeg once, in a terminal:
 
    ```
    winget install Gyan.FFmpeg
@@ -25,15 +27,24 @@ it uses about 5 MB of memory. Everything stays on your PC: no account, no teleme
 
    Or let Holistic do it: open **Capture** and follow the check there.
 
+### Check the download
+
+Open PowerShell in the folder with both files and run:
+
+```powershell
+(Get-FileHash .\Holistic_0.1.0_x64-setup.exe -Algorithm SHA256).Hash -eq (-split (Get-Content .\SHA256SUMS.txt))[0]
+```
+
+`True` means the installer is exactly the one that was published here. `False` means it is damaged or changed: delete it and download it
+again.
+
 ### Windows says "Windows protected your PC"
 
-The installer is not code-signed, because a certificate costs money every year. SmartScreen warns about any such program that few
-people have downloaded. If you got the file from this page, click **More info**, then **Run anyway**. Each release lists the SHA-256
-of its installer, so you can compare it first:
+The installer is not code-signed, because a certificate costs money every year. SmartScreen warns about unsigned programs that few
+people have downloaded. It does not mean that something was found. If the check above says `True`, click **More info**, then **Run
+anyway**.
 
-```
-Get-FileHash .\Holistic_0.1.0_x64-setup.exe
-```
+If your antivirus itself reports a threat, do not run the file, and do not switch the antivirus off. Open an issue here instead.
 
 [What Holistic does and does not do on your PC](docs/defender-safety.md)
 
@@ -52,6 +63,13 @@ To remove Holistic, use **Settings > Apps** in Windows. Your clips stay where th
 - Closing the window keeps Holistic in the tray. Quit from the tray icon, or change this in **Settings > General**.
 - Settings and the clip list are in `%APPDATA%\Holistic`, recordings in `Videos\Holistic` until you choose another folder.
 - **Take the tour** on the start screen shows the rest in about a minute.
+
+## License and terms
+
+- [MIT License](LICENSE): use, change and share it freely.
+- [User Agreement](USER_AGREEMENT.md): what to expect, privacy, and games with anti-cheat, in plain English.
+
+Holistic is an independent project and not affiliated with any company it mentions.
 
 ## Build it yourself
 

@@ -13,6 +13,22 @@ src-tauri/gen/
 *.sqlite-*
 *.sqlite3*
 
+# Data copied from %APPDATA% or %LOCALAPPDATA%, backups, cached Froobies offers, exported device profiles and reports
+AppData/
+/backup*/
+*.bak
+froobies*.json
+deckctrl*.json
+snapback*.json
+theme.json
+/profiles/
+*diagnostics*.txt
+*.har
+
+# Screenshots. Pictures for the README go into docs/ under a name of their own.
+[Ss]creenshot*
+/[Ss]hots/
+
 # Recordings, clips, previews and other media
 *.mp4
 *.mkv
@@ -38,8 +54,9 @@ src-tauri/gen/
 .claude/settings.local.json
 
 # Installers belong to a release, not to the source
-*-setup.exe
+*.exe
 *.msi
+SHA256SUMS.txt
 
 # Editors and Windows
 .vscode/

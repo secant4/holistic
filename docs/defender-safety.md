@@ -27,7 +27,8 @@ would need it.
   keyboard and mouse input is never opened, and nothing is written. A test fails if that code ever gains a call that could.
 - **List USB devices** is off until you click it. It lists names and ids and sends nothing to the device.
 - **The "Clipped 30s" banner** is an ordinary topmost window that ignores clicks, not an overlay in the game.
-- **Network**: Froobies asks GamerPower, Epic Games and CheapShark for offers. Nothing about you is sent.
+- **Network**: Froobies asks GamerPower, Epic Games and CheapShark for offers and loads the pictures. Nothing about you is sent, though like
+  any website they see your IP address. WebView2, which draws the window, sends Microsoft diagnostic data of its own.
 
 ## SmartScreen and false alarms
 
