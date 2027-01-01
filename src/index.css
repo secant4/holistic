@@ -1,0 +1,347 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Vonica", "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Vonica", "Inter Variable", "Inter", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  /* Only ever for the name "Holistic", never for text that has to be read. */
+  --font-script: "Vonica", "Segoe Script", cursive;
+  --color-ink: #eef2f8;
+  --color-on-accent: #07111f;
+  /* A theme sets --dim, --accent and so on. Clear glass pulls them towards --color-ink, see --strain. */
+  --color-dim: color-mix(in srgb, var(--color-ink) calc(var(--strain) * 60%), var(--dim));
+  --color-faint: color-mix(in srgb, var(--color-ink) calc(var(--strain) * 60%), var(--faint));
+  --color-accent: color-mix(in srgb, var(--color-ink) calc(var(--strain) * 45%), var(--accent));
+  --color-good: color-mix(in srgb, var(--color-ink) calc(var(--strain) * 45%), var(--good));
+  --color-warn: color-mix(in srgb, var(--color-ink) calc(var(--strain) * 45%), var(--warn));
+  --color-bad: color-mix(in srgb, var(--color-ink) calc(var(--strain) * 45%), var(--bad));
+}
+
+/* Set from Settings > Appearance, 0.25 to 0.95. Everything translucent below is worked out from this one number. */
+@property --glass-opacity { syntax: "<number>"; inherits: true; initial-value: 0.65; }
+
+/*
+ * Surfaces, from back to front: --canvas (the window), --glass-1 (panels), --glass-2 (controls, selection),
+ * --glass-3 (what floats: dialogs, drawers, toasts). Only the floating layer blurs; the others get their depth from tint,
+ * edge light and shadow, so blurs never stack. data-glass="solid" (Eco Mode, matte themes, or transparency off) makes
+ * every level opaque and leaves --glass-opacity unused.
+ *
+ * Below 0.85 the glass gives way to what is behind the window, and that can be bright: Windows' own Acrylic reaches
+ * rgb(146 146 146) over white. --strain goes from 0 to 1 there, and makes text and borders stronger and puts more tint
+ * behind panels. look.test.ts works all of this out for every theme and checks the contrast that is left.
+ */
+:root {
+  color-scheme: dark;
+  --dim: #a8b3c5;
+  --faint: #8391a6;
+  --accent: #7cc0ff;
+  --good: #6fdc9c;
+  --warn: #ffc46b;
+  --bad: #ff8d8d;
+  --strain: clamp(0, (0.85 - var(--glass-opacity)) / 0.6, 1);
+  --canvas-a: max(var(--glass-opacity), 0.245 + 0.7 * var(--glass-opacity));
+  --float: 30 38 54;
+  --float-a: calc(1 - (1 - var(--canvas-a)) * 0.7);
+  --light: 255 255 255;
+  --tint: 13 18 29;
+  --solid: #121722;
+  --solid-1: #191f2c;
+  --solid-2: #232b3b;
+  --solid-3: #1d2433;
+  --canvas: rgb(var(--tint) / var(--canvas-a));
+  --plate: rgb(var(--tint) / calc(var(--strain) * 0.3));
+  --glass-1: linear-gradient(180deg, rgb(var(--light) / 0.082), rgb(var(--light) / 0.036)), linear-gradient(var(--plate), var(--plate));
+  --glass-2: rgb(var(--light) / 0.095);
+  --sheen: linear-gradient(180deg, rgb(var(--light) / 0.08), rgb(var(--light) / 0.03));
+  --glass-3: var(--sheen), rgb(var(--float) / var(--float-a));
+  /* For what floats over the page itself, where a white picture can be right behind the text. */
+  --glass-3-over: var(--sheen), rgb(var(--float) / max(var(--float-a), 0.94));
+  --hover: rgb(var(--light) / 0.06);
+  --well: rgb(0 0 0 / 0.26);
+  --line: rgb(var(--light) / 0.065);
+  --hairline: rgb(var(--light) / calc(0.11 + var(--strain) * 0.1));
+  --edge: rgb(var(--light) / 0.24);
+  --edge-low: rgb(0 0 0 / 0.16);
+  --shade: 0 12px 32px -18px rgb(0 0 0 / 0.6);
+  --lift: 0 18px 50px -12px rgb(0 0 0 / 0.55);
+  /* Two soft lights at the top of the window. They fade as the glass clears, or they would wash out the title there. */
+  --glow-a: calc(0.2 - var(--strain) * 0.18);
+  --glow: rgb(124 192 255 / var(--glow-a));
+  --glow-2: transparent;
+  --spring: cubic-bezier(0.22, 1.25, 0.36, 1);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+:root[data-theme="slate"] {
+  --accent: #8fb4d9;
+  --dim: #b4bfcd;
+  --faint: #95a2b3;
+  --tint: 36 44 57;
+  --solid: #262e3b;
+  --solid-1: #2f3847;
+  --solid-2: #3a4556;
+  --solid-3: #303949;
+  --canvas-a: calc(1 - (1 - var(--glass-opacity)) * 0.686);
+  --float: 39 47 61;
+  --glow: rgb(var(--light) / calc(0.07 - var(--strain) * 0.04));
+}
+:root[data-theme="aurora"] {
+  --color-ink: #eef0ff;
+  --dim: #b1b8de;
+  --faint: #929ac6;
+  --accent: #93a8ff;
+  --tint: 14 15 40;
+  --solid: #10122a;
+  --solid-1: #181b3a;
+  --solid-2: #252a54;
+  --solid-3: #1d2147;
+  --float: 29 33 71;
+  /* The cool rim. */
+  --hairline: rgb(150 196 255 / calc(0.17 + var(--strain) * 0.1));
+  --edge: rgb(168 216 255 / 0.36);
+  --glow: rgb(72 190 210 / var(--glow-a));
+  --glow-2: rgb(138 92 246 / var(--glow-a));
+}
+:root[data-theme="obsidian"] {
+  --color-ink: #f0eeea;
+  --dim: #b0aca5;
+  --faint: #918c84;
+  --accent: #e6b873;
+  --color-on-accent: #1d1406;
+  --solid: #151516;
+  --solid-1: #1d1d1f;
+  --solid-2: #29292c;
+  --solid-3: #232326;
+}
+:root[data-theme="oled"] {
+  --accent: #5ee0b5;
+  --color-on-accent: #03140e;
+  --dim: #a5a9ae;
+  --faint: #868b91;
+  --solid: #000;
+  --solid-1: #08090a;
+  --solid-2: #17191b;
+  --solid-3: #0e1011;
+  --hairline: rgb(var(--light) / 0.14);
+  --well: #000;
+}
+:root[data-theme="contrast"] {
+  --color-ink: #fff;
+  --dim: #e4e4e4;
+  --faint: #c6c6c6;
+  --accent: #ffd94a;
+  --color-on-accent: #000;
+  --good: #63f59b;
+  --warn: #ffc14d;
+  --bad: #ff9c9c;
+  --solid: #000;
+  --solid-1: #0b0b0b;
+  --solid-2: #262626;
+  --solid-3: #101010;
+  --line: rgb(var(--light) / 0.4);
+  --hairline: rgb(var(--light) / 0.62);
+  --well: #000;
+  --hover: rgb(var(--light) / 0.16);
+}
+/* data-tone="light" is set for every light theme; the values are Nordic Daylight's. */
+:root[data-tone="light"] {
+  color-scheme: light;
+  --paper: 255 255 255;
+  --color-ink: #18202c;
+  --dim: #4c586a;
+  --faint: #66728a;
+  --accent: #2763c4;
+  --color-on-accent: #fff;
+  --good: #14713f;
+  --warn: #8a5300;
+  --bad: #c02f2f;
+  --tint: 240 244 249;
+  --solid: #eef1f6;
+  --solid-1: #fbfcfe;
+  --solid-2: #e2e8f1;
+  --solid-3: #fff;
+  --canvas-a: calc(1 - (1 - var(--glass-opacity)) * 0.8);
+  --glass-1: linear-gradient(180deg, rgb(var(--paper) / calc(0.42 + 0.62 * var(--glass-opacity))), rgb(var(--paper) / calc(0.17 + 0.6 * var(--glass-opacity))));
+  --glass-2: rgb(var(--paper) / calc(0.5 + 0.55 * var(--glass-opacity)));
+  --glass-3: linear-gradient(180deg, rgb(var(--paper) / calc(0.66 + 0.42 * var(--glass-opacity))), rgb(var(--paper) / calc(0.52 + 0.5 * var(--glass-opacity))));
+  --glass-3-over: linear-gradient(180deg, rgb(var(--paper) / 0.94), rgb(var(--paper) / 0.9));
+  --shadow: 24 32 44;
+  --hover: rgb(var(--shadow) / 0.055);
+  --well: rgb(var(--shadow) / 0.06);
+  --line: rgb(var(--shadow) / 0.075);
+  --hairline: rgb(var(--shadow) / calc(0.14 + var(--strain) * 0.1));
+  --edge: rgb(var(--paper) / 0.95);
+  --edge-low: rgb(var(--shadow) / 0.045);
+  --shade: 0 10px 26px -18px rgb(var(--shadow) / 0.35);
+  --lift: 0 20px 50px -14px rgb(var(--shadow) / 0.34);
+  --glow: rgb(39 99 196 / calc(0.12 - var(--strain) * 0.06));
+}
+:root[data-theme="parchment"] {
+  --color-ink: #2a2319;
+  --dim: #5a4f3e;
+  --faint: #736550;
+  --accent: #8f4818;
+  --good: #2c6632;
+  --warn: #7c4f08;
+  --bad: #a92f27;
+  --tint: 239 230 212;
+  --solid: #efe6d4;
+  --solid-1: #f8f2e6;
+  --solid-2: #e2d6be;
+  --solid-3: #faf5ea;
+  --paper: 251 246 236;
+  --shadow: 74 54 26;
+  --glow: rgb(214 150 70 / calc(0.14 - var(--strain) * 0.07));
+}
+:root[data-glass="solid"] {
+  --strain: 0;
+  --canvas: var(--solid);
+  --glass-1: var(--solid-1);
+  --glass-2: var(--solid-2);
+  --glass-3: var(--solid-3);
+  --glass-3-over: var(--solid-3);
+  --glow: transparent;
+  --glow-2: transparent;
+  --edge: rgb(var(--light) / 0.07);
+  --edge-low: transparent;
+  --shade: 0 0 transparent;
+}
+:root[data-glass="solid"][data-tone="light"], :root[data-theme="contrast"] { --edge: transparent; }
+:root[data-eco="true"] { --lift: 0 0 0 1px var(--hairline); }
+
+html, body, #root { height: 100%; background: transparent; }
+body { font: 13px/1.45 var(--font-sans); letter-spacing: -0.003em; color: var(--color-ink); overflow: hidden; user-select: none; cursor: default; }
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.012em; }
+input, textarea { user-select: text; }
+button, select, summary { cursor: default; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-faint) 45%, transparent); border: 3px solid transparent; background-clip: padding-box; border-radius: 9px; }
+::-webkit-scrollbar-corner { background: transparent; }
+mark { background: color-mix(in srgb, var(--color-accent) 30%, transparent); color: inherit; border-radius: 3px; }
+
+@layer components {
+  .app { background: radial-gradient(70% 55% at 18% 0%, var(--glow), transparent 75%), radial-gradient(60% 50% at 88% 0%, var(--glow-2), transparent 75%), var(--canvas); }
+  .glass { background: var(--glass-1); border: 1px solid var(--hairline); border-radius: 16px; box-shadow: inset 0 1px 0 var(--edge), inset 0 -1px 0 var(--edge-low), var(--shade); }
+  .glass-float { background: var(--glass-3); border: 1px solid var(--hairline); border-radius: 16px; box-shadow: inset 0 1px 0 var(--edge), var(--lift); }
+  .glass-float.over-page { background: var(--glass-3-over); }
+  /* The radius never follows the opacity: a tint is cheap to change, a blur is not. */
+  :root[data-glass="blur"] .glass-float { backdrop-filter: blur(28px) saturate(1.5); }
+  /* Has a row of its own, so there is never anything behind it to blur. */
+  .dock { background: var(--glass-3); border: 1px solid var(--hairline); border-radius: 20px; box-shadow: inset 0 1px 0 var(--edge), var(--lift); }
+  .chosen { background: var(--glass-2); box-shadow: inset 0 1px 0 var(--edge); }
+  :root[data-theme="contrast"] .chosen { box-shadow: inset 0 0 0 2px var(--color-accent); }
+  :root[data-theme="contrast"] :focus-visible { outline-width: 3px; }
+
+  /* Title bar, navigation, page and status line. Only the grid changes between layouts, so the page is never built again. */
+  .frame { display: grid; height: 100%; grid-template: "head" auto "nav" auto "main" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); }
+  .frame > header { grid-area: head; }
+  .frame > nav { grid-area: nav; }
+  .frame > main { grid-area: main; min-width: 0; min-height: 0; }
+  .frame > footer { grid-area: foot; }
+  [data-nav="left"] > .frame { grid-template: "nav head" auto "nav main" minmax(0, 1fr) "foot foot" auto / auto minmax(0, 1fr); }
+  /* Starts below the title bar: the window buttons keep their corner. */
+  [data-nav="right"] > .frame { grid-template: "head head" auto "main nav" minmax(0, 1fr) "foot foot" auto / minmax(0, 1fr) auto; }
+  [data-nav="bottom"] > .frame { grid-template: "head" auto "main" minmax(0, 1fr) "nav" auto "foot" auto / minmax(0, 1fr); }
+  /* Messages keep clear of the navigation. */
+  .messages { right: 16px; bottom: 40px; }
+  [data-nav="right"] > .messages { right: 184px; }
+  [data-nav="bottom"] > .messages { bottom: 92px; }
+  [data-nav="dock-bottom"] > .messages { bottom: 84px; }
+  .saved { top: 56px; }
+  :is([data-nav="top"], [data-nav="dock-top"]) > .saved { top: 120px; }
+  [data-nav="dock-top"] > .frame > .dock { margin-bottom: 10px; }
+
+  .nav-in { animation: nav-in 0.28s var(--spring); }
+  :is([data-nav="left"], [data-nav="right"]) .nav-in { --dy: 0px; }
+  [data-nav="left"] .nav-in { --dx: -20px; }
+  [data-nav="right"] .nav-in { --dx: 20px; }
+  :is([data-nav="bottom"], [data-nav="dock-bottom"]) .nav-in { --dy: 14px; }
+  .control {
+    display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 12px; white-space: nowrap;
+    background: var(--glass-2); border: 1px solid var(--hairline); border-radius: 10px; color: var(--color-ink); box-shadow: inset 0 1px 0 var(--edge);
+  }
+  .control:hover:not(:disabled) { background: linear-gradient(var(--hover), var(--hover)), var(--glass-2); }
+  .control:disabled { opacity: 0.45; }
+  .control-primary { background: var(--color-accent); border-color: transparent; color: var(--color-on-accent); font-weight: 600; }
+  .control-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent), var(--color-ink) 14%); }
+  .control-danger { color: var(--color-bad); }
+  .control-ghost { background: transparent; border-color: transparent; box-shadow: none; }
+  .control-ghost:hover:not(:disabled) { background: var(--hover); }
+  .field { width: 100%; height: 32px; padding: 0 10px; background: var(--well); border: 1px solid var(--hairline); border-radius: 10px; color: var(--color-ink); }
+  .field::placeholder { color: var(--color-faint); }
+  select.field option { background: var(--solid-3); color: var(--color-ink); }
+  textarea.field { height: auto; padding: 7px 10px; resize: vertical; }
+  .label { color: var(--color-dim); font-size: 12px; }
+
+  /* Where a clip comes from. --hue is set per game, so every game keeps its own colour. */
+  .origin { --origin: oklch(0.8 0.1 var(--hue)); }
+  :root[data-tone="light"] .origin { --origin: oklch(0.47 0.13 var(--hue)); }
+  .origin-card { border-color: color-mix(in srgb, var(--origin) 42%, transparent); }
+  /* On a thumbnail the badge is dark in every theme. */
+  :root[data-theme] .on-picture { --origin: oklch(0.8 0.1 var(--hue)); --solid: #121722; }
+  .origin-mono { background: color-mix(in srgb, var(--origin) 24%, var(--solid)); color: var(--origin); }
+
+  .enter { animation: enter 0.32s var(--spring); }
+  .drawer { animation: drawer 0.36s var(--spring); }
+  .drop { animation: drop 0.42s var(--spring); }
+  .leave { animation: leave 0.2s var(--ease) forwards; }
+}
+/* --move is 0 with reduced motion. The names stay the same in both, or switching Eco Mode would play them all again. */
+@keyframes enter { from { opacity: 0; transform: translateY(calc(8px * var(--move, 1))); } }
+@keyframes nav-in { from { opacity: 0; transform: translate(calc(var(--dx, 0px) * var(--move, 1)), calc(var(--dy, -14px) * var(--move, 1))); } }
+@keyframes drawer { from { opacity: 0; transform: translateX(calc(24px * var(--move, 1))); } }
+@keyframes drop { from { opacity: 0; transform: translateY(calc(-20px * var(--move, 1))) scale(calc(1 - 0.04 * var(--move, 1))); } }
+@keyframes leave { to { opacity: 0; transform: translateY(-12px) scale(0.98); } }
+@keyframes fade { from { opacity: 0; } }
+
+/* Only transform and opacity ever move, so the compositor can do it alone. */
+.fades { opacity: 0; }
+.fades[data-on="true"] { opacity: 1; }
+:root[data-motion="full"] .moves { transition: transform 0.24s var(--spring), opacity 0.16s var(--ease); }
+:root[data-motion="full"] .fades { transition: opacity 0.16s var(--ease); }
+:root[data-motion="full"] .control:active:not(:disabled), :root[data-motion="full"] .press:active { transform: scale(0.97); }
+:root[data-motion="full"] .control, :root[data-motion="full"] .press { transition: transform 0.18s var(--spring); }
+:root[data-motion="reduced"] { --move: 0; }
+:root[data-motion="reduced"] :is(.enter, .drawer, .drop, .nav-in) { animation-duration: 0.08s; animation-timing-function: linear; }
+:root[data-motion="reduced"] .leave { animation: none; opacity: 0; }
+:root[data-motion="reduced"] :is(.animate-pulse, .animate-spin, .animate-spin-slow) { animation: none; }
+
+/* Opening animation. Drawing a stroke repaints one small SVG; there is no filter or blur in it. */
+/* It has no background: .app is behind it as it is behind the page, so the color is the same in every theme. */
+.intro { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; color: var(--color-ink); }
+.intro svg { width: min(54vw, 620px); }
+.intro path { stroke-dasharray: 1; animation: draw linear both; }
+.intro[data-still="true"] path { animation: none; stroke-dasharray: none; }
+.intro[data-still="true"] svg { animation: fade 0.16s linear; }
+.intro[data-leaving="true"] { animation: fade-out 0.24s var(--ease) forwards; pointer-events: none; }
+.intro[data-leaving="true"] svg { animation: lift-off 0.24s var(--ease) forwards; }
+.intro[data-still="true"][data-leaving="true"] { animation-duration: 0.14s; }
+.intro[data-still="true"][data-leaving="true"] svg { animation: none; }
+/* The round end of a stroke would show as a dot before its turn. */
+@keyframes draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes lift-off { to { transform: scale(1.05); } }
+
+/* The page and the intro trade places. */
+.stage { opacity: 0; transition: opacity 0.14s linear; }
+.stage[data-on="true"] { opacity: 1; }
+:root[data-motion="full"] .stage { transform: scale(0.985); transition: opacity 0.18s var(--ease), transform 0.18s var(--ease); }
+:root[data-motion="full"] .stage[data-on="true"] { transform: none; transition: opacity 0.34s var(--ease) 0.08s, transform 0.34s var(--ease) 0.08s; }
+
+/* Guided tour. The dark around the ring is one big shadow that never moves while it is visible. */
+.tour-ring { position: fixed; border: 2px solid var(--color-accent); border-radius: 18px; box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.5); pointer-events: none; animation: fade 0.18s var(--ease); }
+.tour-dim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); }
+
+/* "Clipped 30s": comes in, stays, and leaves by itself. */
+.clipped { animation: drop 0.42s var(--spring), leave 0.22s var(--ease) 2.35s forwards; }
+:root[data-motion="reduced"] .clipped { animation: fade 0.08s linear; }
+
+/* Minimize, maximize and close. They fade when another program is in front, as in Windows. */
+.caption { color: var(--color-ink); }
+.caption:hover { background: var(--hover); }
+.caption:active { opacity: 0.7; }
+.caption-close:hover { background: #c42b1c; color: #fff; }
+:root[data-focus="false"] .caption:not(:hover) { color: var(--color-faint); }
+
+/* Points once at the setting a search result led to. */
+.pointed { pointer-events: none; animation: point 1.5s var(--ease) both; }
+@keyframes point { 0%, 100% { opacity: 0; } 15%, 60% { opacity: 1; } }

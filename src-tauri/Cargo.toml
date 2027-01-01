@@ -1,0 +1,58 @@
+[package]
+name = "holistic"
+version = "0.1.0"
+edition = "2021"
+description = "Modular Windows 11 desktop suite"
+
+[lib]
+name = "holistic_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+dirs = "7.0.0"
+hidapi = { version = "2.6.7", default-features = false, features = ["windows-native"], optional = true }
+notify = "9.0.1"
+reqwest = { version = "0.13.6", default-features = false, features = ["native-tls", "gzip", "json"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+sha2 = "0.11.3"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk"] }
+tauri = { version = "2.13.1", features = ["protocol-asset", "tray-icon"] }
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-single-instance = "2.5.5"
+thiserror = "2.0.30"
+tokio = { version = "1.55.1", features = ["time", "sync", "rt", "macros"] }
+trash = "5.4.2"
+uuid = { version = "1.30.1", features = ["v4"] }
+walkdir = "3.1.1"
+webview2-com = "0.39"
+# Same major as Tauri and webview2-com, so their COM types are interchangeable.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_Security", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_FunctionDiscovery", "Win32_Devices_HumanInterfaceDevice", "Win32_Devices_Properties", "Win32_Graphics_Dwm", "Win32_Media_Audio", "Win32_Storage_FileSystem", "Win32_System_Com_StructuredStorage", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Performance", "Win32_System_Pipes", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_Variant", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem"] }
+
+[features]
+default = ["hid"]
+# USB device list and the read-only battery check. Needs no driver and never opens a device for reading or writing.
+# Leave it out with --no-default-features. Both are still opt-in inside the app.
+hid = ["dep:hidapi"]
+
+# Dependencies optimised lightly in dev so hashing and SQLite are not painfully slow.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "unwind"
+
+[dev-dependencies]
+# A test clipboard of its own, so the real one is left alone.
+windows = { version = "0.62", features = ["Win32_System_StationsAndDesktops"] }
+tempfile = "3.27.0"

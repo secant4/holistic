@@ -1,0 +1,23 @@
+[
+  { "op": "split", "clip": { "start": 1000, "in": 500, "out": 4500 }, "at": 3000,
+    "expect": [{ "start": 1000, "in": 500, "out": 2500 }, { "start": 3000, "in": 2500, "out": 4500 }] },
+  { "op": "split", "clip": { "start": 1000, "in": 500, "out": 4500 }, "at": 1000, "expect": null },
+  { "op": "split", "clip": { "start": 1000, "in": 500, "out": 4500 }, "at": 5000, "expect": null },
+  { "op": "split", "clip": { "start": 1000, "in": 500, "out": 4500 }, "at": 1032, "expect": null },
+  { "op": "split", "clip": { "start": 1000, "in": 500, "out": 4500 }, "at": 1033,
+    "expect": [{ "start": 1000, "in": 500, "out": 533 }, { "start": 1033, "in": 533, "out": 4500 }] },
+  { "op": "trimStart", "clip": { "start": 1000, "in": 500, "out": 4500 }, "to": 2000, "expect": { "start": 2000, "in": 1500, "out": 4500 } },
+  { "op": "trimStart", "clip": { "start": 1000, "in": 500, "out": 4500 }, "to": 0, "expect": { "start": 500, "in": 0, "out": 4500 } },
+  { "op": "trimStart", "clip": { "start": 100, "in": 500, "out": 4500 }, "to": -900, "expect": { "start": 0, "in": 400, "out": 4500 } },
+  { "op": "trimStart", "clip": { "start": 1000, "in": 500, "out": 4500 }, "to": 9000, "expect": { "start": 4967, "in": 4467, "out": 4500 } },
+  { "op": "trimEnd", "clip": { "start": 1000, "in": 500, "out": 4500 }, "to": 3000, "sourceDuration": 6000, "expect": { "start": 1000, "in": 500, "out": 2500 } },
+  { "op": "trimEnd", "clip": { "start": 1000, "in": 500, "out": 4500 }, "to": 99000, "sourceDuration": 6000, "expect": { "start": 1000, "in": 500, "out": 6000 } },
+  { "op": "trimEnd", "clip": { "start": 1000, "in": 500, "out": 4500 }, "to": 0, "sourceDuration": 6000, "expect": { "start": 1000, "in": 500, "out": 533 } },
+  { "op": "overlap", "clip": { "start": 0, "in": 0, "out": 1000 }, "other": { "start": 1000, "in": 0, "out": 1000 }, "expect": false },
+  { "op": "overlap", "clip": { "start": 0, "in": 0, "out": 1000 }, "other": { "start": 999, "in": 0, "out": 1000 }, "expect": true },
+  { "op": "overlap", "clip": { "start": 0, "in": 0, "out": 5000 }, "other": { "start": 1000, "in": 0, "out": 100 }, "expect": true },
+  { "op": "snap", "t": 1040, "points": [0, 1000, 1100], "threshold": 50, "expect": 1000 },
+  { "op": "snap", "t": 1050, "points": [1100, 1000], "threshold": 50, "expect": 1000 },
+  { "op": "snap", "t": 1051, "points": [0, 1000], "threshold": 50, "expect": 1051 },
+  { "op": "snap", "t": 700, "points": [], "threshold": 50, "expect": 700 }
+]

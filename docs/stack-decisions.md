@@ -1,0 +1,140 @@
+# Stack decisions
+
+## Choices
+
+| Area | Choice | Why |
+| --- | --- | --- |
+| Shell | Tauri 2, WebView2 | One Rust process plus the system WebView. No bundled browser or Node runtime. |
+| UI | React 19, TypeScript, Tailwind 4, Zustand | Each module view is a separate chunk, mounted only while it is open. |
+| Storage | SQLite through `rusqlite` (bundled) | One file, WAL mode, versioned migrations in `src-tauri/src/db/migrations`. |
+| Media | FFmpeg as a child process | Crashes and codec bugs stay outside the app, and no native encoder code to maintain. |
+| Toolchain | `stable-x86_64-pc-windows-msvc` | Pinned in `rust-toolchain.toml` because Tauri needs the MSVC ABI. |
+
+## Native dependencies
+
+| Dependency | Needed for | If it is missing |
+| --- | --- | --- |
+| WebView2 runtime | The window | Part of Windows 11. The installer fetches it if absent. |
+| VS 2022 Build Tools and a Windows SDK | Building only | The build fails. |
+| `ffmpeg.exe` and `ffprobe.exe` | Capture, export, proxies, thumbnails, trimming, metadata | Capture shows a pre-flight check that can install it. Snapback still indexes files, without duration or codec, and fills those in later. |
+| AMD AMF (GPU driver) | `h264_amf`, `hevc_amf` | Falls back to `libx264`, then `h264_mf`. |
+| AMD capture (`vsrc_amf`, `vpp_amf` in FFmpeg) | Replay buffer without copies | Desktop Duplication takes over. |
+| Desktop Duplication (`ddagrab`) | Display capture | Displays are captured through GDI (`gdigrab`) instead, which is slower. |
+| Win32 | Source list, foreground program name, job objects | Always present. |
+| `hidapi` (`hid` Cargo feature, on by default, pure-Rust backend) | Listing USB mice and keyboards | The Devices panel says the adapter is not in this build. |
+
+FFmpeg is not bundled. Holistic looks at the path in Settings, then `bin\` beside the program, then PATH, including the saved PATH in the
+registry, so a fresh install is found without a restart.
+FFmpeg 9.1 or newer is recommended, as it can capture and encode without leaving the GPU. 7.1 works, and like 9.1 it writes MP4
+files that survive a crash (`hybrid_fragmented`).
+
+## Design notes
+
+**Encoder detection.** FFmpeg lists encoders it was compiled with, not ones that work. Holistic encodes five
+frames with each and trusts only that result.
+
+**Audio.** FFmpeg cannot record what Windows plays, so `audio.rs` reads WASAPI itself (loopback for desktop sound) and
+sends each source to FFmpeg through its own named pipe as 48 kHz stereo floats. Loopback delivers nothing during
+silence; device timestamps decide where sound goes and silence fills the rest, so tracks cannot drift. "Windows
+default" follows device changes during a recording. Most players play only the first track, desktop sound.
+
+**GPU frames.** `Grab` in `ffmpeg.rs` lists the routes, cheapest first, and the probe tries them with real frames:
+
+| Route | Used for | CPU | FFmpeg memory |
+| --- | --- | --- | --- |
+| `vsrc_amf` | Replay buffer | 0.4-0.7% | 26-31 MB |
+| `ddagrab` + `vpp_amf` | Recordings, or replay with the pointer | 0.2-0.4% | 38 MB |
+| `ddagrab` through system memory | Older FFmpeg, other encoders | 4.6% | 79 MB |
+| `gdigrab` | Windows, or no Desktop Duplication | highest | |
+
+Measured at 1080p60 on a desktop PC with an AMD graphics card. `vsrc_amf` allows one capture at a time and leaves out the mouse
+pointer, so the replay buffer gets it and recordings do not. `ddagrab` straight into an AMF encoder fails; `vpp_amf`
+in between converts on the GPU, with the colours spelled out because AMF otherwise tags some results as full-range RGB.
+If a route fails to start, the next one is tried.
+
+**FFmpeg versions.** FFmpeg 9 refuses to start when an input gets `-thread_queue_size`, while 7.1 profits from it. The
+probe tries such options instead of comparing version numbers, as builds from git have none.
+
+**Replay buffer.** FFmpeg writes MPEG-TS to a pipe and `ring.rs` keeps it in memory, cut at keyframes two seconds
+apart. The oldest stretch goes as soon as the rest covers the chosen time, or as soon as the byte limit is passed, so
+the limit always holds and a clip may turn out shorter than asked; the Capture page says by how much. Nothing touches
+the disk until a save, which pipes the ring through `-c copy` (about 0.1 s). A game that changes the resolution ends
+the capture, so it is restarted up to five times. Recording and the buffer are separate FFmpeg processes and encode
+twice.
+
+**FFmpeg's memory.** Loading the graphics driver and encoder takes about 40 MB whatever the settings, and a running capture
+touches about 5 MB of it. Four seconds after the start the rest is handed back to Windows, once (no dropped frames in
+testing). It stays reserved in the page file, so the "commit size" does not shrink.
+
+**Tray.** Closing the window destroys it, including the WebView2 processes, which cost several times what the replay
+engine does. `tray.rs` builds it again on demand. While a capture runs, a window that has been minimised or covered by a
+fullscreen program for ten seconds is closed the same way. Creating a window must not happen inside an event handler:
+WebView2 would wait for the thread it blocks.
+
+**Game or desktop.** While a capture runs, the program in front is looked at once a second. A clip counts as a game clip when a
+game was in front for at least a fifth of it. Games are known by a store's library folder, a short list of titles, engine files next to
+the program, or the list Windows keeps for its Game Bar. Anything else stays "unknown" instead of guessing.
+
+**Clip confirmation.** Rust plays the chime and draws the banner, so both work with the window gone. The banner is a layered window
+without focus or clicks, and it is excluded from capture. The chime is ordinary sound, so a running recording of the desktop sound has it.
+
+**Interface sounds.** Short buffers are computed once and played through a fixed set of gain nodes, so a key press allocates next to nothing.
+The engine loads with the first click and lets go of the audio device after 8 s of quiet.
+
+**Library updates.** `notify` reports changed files and only those are indexed. A recording in progress is skipped and
+indexed once it is finished.
+
+**Quick trim.** A worker thread copies the streams into a `.part.mp4`, which the library ignores, then renames it and indexes
+that one file. Trims run one at a time. `snapback://trim` carries progress, so the UI can leave Snapback meanwhile.
+
+**Child processes.** All of them belong to a job object that Windows closes with the app, so a crash cannot leave
+FFmpeg recording in the background.
+
+**Policy.** `src-tauri/src/eco.rs` is a pure function from settings, window state and the open module to a `Policy`.
+Workers read the policy, sleep on its watch channel when they have nothing to do, and never check Eco Mode themselves.
+
+**Timeline math exists twice.** The UI needs it on every pointer move and the exporter must not trust the UI.
+Both sides run `fixtures/timeline-cases.json`.
+
+**IPC.** `src/lib/ipc.ts` is the whole contract. It is written by hand, so a change to a Rust struct needs a matching
+change there. The webview has no file system or shell permission; it can only call typed commands.
+
+**Telemetry.** Modules share a process, so CPU and memory per module cover only their FFmpeg children. The Snapback budget is the
+core process plus the capture's FFmpeg. Memory is the private working set, as in Task Manager: the plain working set counts
+shared system pages once per process. Nothing is sampled while the window is gone.
+
+**Offline offers.** If the first refresh ever fails on every source, Froobies shows four always-free games marked as
+built in. They vanish once any source answers.
+
+## Native hooks to enable next
+
+1. **Windows Graphics Capture** as a second `CaptureBackend`: real window capture for games, no GDI.
+2. **`hidapi` writes**: one device at a time, read-back after each write, opt-in per device.
+
+## Known limits
+
+- **Desktop sound is the whole mix.** Game and voice chat are not separated; that needs per-process loopback.
+- **Window capture uses GDI.** GPU-drawn windows (games, browsers) can record black or as a
+  still image; record the display instead. The "Game hook" source is a
+  placeholder.
+- **Replays leave out the mouse pointer** on the lightest route. A switch in Capture picks the one that shows it.
+- **Long or sharp replays need memory.** 30 s at 10 Mbps take about 46 MB; 120 s take about 172 MB and need a higher limit.
+- **The editor draws no waveforms.** Audio clips are plain blocks.
+- **Display numbers** follow Win32 order for labels and DXGI order for capture. They normally agree, but can differ
+  with several GPUs.
+- **Battery levels come from Windows**, which only has them for Bluetooth devices that report one. The optional second look reads the
+  standard USB battery report. Most wireless mice and keyboards with their own receiver have none and keep the level to the maker's
+  software: a Razer Viper V3 Pro on its receiver and an AULA F75 HE on USB both showed nothing in either place. Reading those needs a
+  command written to the device, which is ruled out.
+- **List USB devices opens every USB input device for a moment** to read its name, without read or write access. That is how `hidapi` works,
+  and why it only runs on a click.
+- **How much the glass opacity shows depends on Windows.** Liquid Glass and Midnight Aurora use Acrylic, which shows what is behind the
+  window. Frosted Slate, Nordic Daylight and Warm Parchment use Mica, which only takes a hint of color from the wallpaper, so the slider
+  changes less there. The contrast limits are made for Acrylic over a white window (measured: rgb 146 146 146).
+- **Hardware encoding is for AMD only** (AMF). With other graphics cards the processor encodes (x264).
+- **No snap layouts when pointing at Maximize**, since Holistic draws that button itself. Win+Z and dragging to an edge work.
+- **A game in exclusive fullscreen hides the clip banner.** The chime still plays.
+- **DeskCtrl never writes to a device and does not remap keys.** Remapping needs a low-level keyboard hook, which
+  anti-cheat software can object to, so that should be a deliberate decision.
+- **The editor preview plays one audio stream.** The export mixes every track.
+- **Nothing is code-signed.** See `defender-safety.md`.
