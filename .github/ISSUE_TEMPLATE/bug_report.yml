@@ -1,0 +1,45 @@
+name: Bug report
+description: Something does not work the way it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Please leave out folder names, your real name and anything else you would not show to everyone.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      placeholder: I pressed Ctrl+Alt+F10, and no clip appeared in Snapback.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Capture and switch on the replay buffer
+        2. …
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Snapback
+        - Editor
+        - Capture
+        - DeskCtrl
+        - Froobies
+        - Settings / UI
+        - Updater
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: In Holistic, **Settings > General > Report an Issue** fills this in. It has no names, folders or files.
+      render: text

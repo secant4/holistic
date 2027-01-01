@@ -11,6 +11,7 @@ mod settings;
 mod state;
 mod telemetry;
 mod tray;
+mod update;
 
 use error::Result;
 use modules::{capture, deskctrl, editor, froobies, snapback};
@@ -109,6 +110,20 @@ fn app_diagnostics(state: State<AppState>, reprobe: bool) -> Diagnostics {
         ffmpeg: probe.ok().map(|p| (*p).clone()),
         storage,
     }
+}
+
+#[derive(Serialize)]
+struct System {
+    os: String,
+    arch: String,
+}
+
+/// For a problem report: which Windows this is, and nothing that tells who uses it.
+#[tauri::command(async)]
+fn app_system() -> System {
+    let name = sysinfo::System::name().unwrap_or_else(|_| "Windows".into());
+    let version = sysinfo::System::os_version().unwrap_or_default();
+    System { os: format!("{name} {version}").trim().to_string(), arch: std::env::consts::ARCH.to_string() }
 }
 
 /// Start or stop a background task. Aborting drops everything the task owns.
@@ -230,6 +245,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let db = db::Db::open(&paths::data_dir().join("holistic.db"))?;
             app.manage(AppState::new(db));
@@ -269,10 +286,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_boot,
             app_diagnostics,
+            app_system,
             startup_warnings,
             settings_save,
             set_active_view,
             tray::window_saved,
+            update::update_prepare,
             telemetry::telemetry_last,
             capture::capture_sources,
             capture::capture_audio_devices,

@@ -5,6 +5,7 @@ import { bytes, clock } from "../lib/format";
 import type { RailPlacement, ViewId } from "../lib/ipc";
 import { navOf } from "../lib/look";
 import { useApp, usePick } from "../lib/store";
+import { useUpdates } from "../lib/updates";
 import { useVersion } from "../lib/version";
 import { available, VIEWS } from "./modules";
 import { WindowButtons } from "./WindowButtons";
@@ -170,7 +171,13 @@ function WorkState() {
 /** Which Holistic this is, and what it is doing. A dock at the bottom shares the row, so it never covers the page. Focus only has the version. */
 export function StatusBar() {
   const nav = useApp((s) => navOf(s.settings!.appearance));
-  const version = <span className="shrink-0 text-[11px] text-faint tabular-nums">v{useVersion()}</span>;
+  const update = useUpdates((s) => s.version);
+  const version = (
+    <span className="flex shrink-0 items-center gap-2 text-[11px] text-faint tabular-nums">
+      <span>v{useVersion()}</span>
+      {update && <button type="button" title={`Holistic ${update} is ready to install`} className="text-accent hover:underline" onClick={() => useApp.getState().openSettings("General")}>Update available</button>}
+    </span>
+  );
   if (nav === "none") return <footer className="flex h-6 shrink-0 items-center px-4">{version}</footer>;
   const left = <span className="flex min-w-0 items-center gap-3">{version}<CaptureState /></span>;
   if (nav !== "dock-bottom") return <footer className="flex h-7 shrink-0 items-center justify-between gap-4 px-4 text-[12px] text-dim">{left}<WorkState /></footer>;

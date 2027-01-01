@@ -23,6 +23,7 @@
 | Win32 | Source list, foreground program name, job objects | Always present. |
 | `hidapi` (`hid` Cargo feature, on by default, pure-Rust backend) | Listing USB mice and keyboards | The Devices panel says the adapter is not in this build. |
 | Windows HID functions (same feature) | Battery and settings of known mice and keyboards | Only levels that Windows has are shown. |
+| `tauri-plugin-updater`, `tauri-plugin-process` | Looking for updates and installing them | Settings says that the check did not work. Installing by hand always works. |
 | OpenRGB with its SDK server | Setting the color of a profile | DeskCtrl says that OpenRGB does not answer. |
 
 FFmpeg is not bundled. Holistic looks at the path in Settings, then `bin\` beside the program, then PATH, including the saved PATH in the
@@ -99,7 +100,16 @@ Workers read the policy, sleep on its watch channel when they have nothing to do
 Both sides run `fixtures/timeline-cases.json`.
 
 **IPC.** `src/lib/ipc.ts` is the whole contract. It is written by hand, so a change to a Rust struct needs a matching
-change there. The webview has no file system or shell permission; it can only call typed commands.
+change there. The webview has no file system or shell permission. Besides typed commands it can only show file pickers, install signed
+updates and open pages below `github.com/secant4/holistic`.
+
+**Updates.** `latest.json` in the newest GitHub release names the version, the installer and its signature. The plugin compares versions,
+verifies the signature with the public key in `tauri.conf.json`, and `requireSignedVersion` refuses an old installer that is announced as
+a new one. `update.rs` first makes sure that no recording, export or trim is running, because the plugin ends the process when the installer
+starts. The installer keeps the folder Holistic is in and opens it again. The plugin uses the TLS of Windows, like the rest of the program.
+
+**Problem reports.** `src/lib/report.ts` builds a link to a GitHub form and is the only place that decides what is in it. Links stay below
+2000 characters, which Windows passes on reliably. Labels are in the forms: in a link they show an error page to everyone without write access.
 
 **Telemetry.** Modules share a process, so CPU and memory per module cover only their FFmpeg children. The Snapback budget is the
 core process plus the capture's FFmpeg. Memory is the private working set, as in Task Manager: the plain working set counts

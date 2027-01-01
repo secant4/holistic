@@ -210,9 +210,14 @@ affected. It is a good choice for older PCs, and for laptops on battery.
 | **A clip is missing** | Click the round arrow in Snapback to scan the folders again. |
 | **The mouse pointer is missing in replays** | Switch on **Show the mouse pointer in replays** in Capture. |
 | **Windows warns about the installer** | See [the explanation in the README](../README.md#windows-says-windows-protected-your-pc). |
+| **An update does not install** | Finish a running recording or export first. Otherwise download the installer from the [latest release](../../../releases/latest) and run it; your clips and settings stay. |
 
-Still stuck? Open an [issue](../../../issues) and say what you did and what happened. **Settings > Diagnostics** shows the versions of
-Holistic and FFmpeg. Remove personal folder names before you post them.
+Still stuck? Click **Settings > General > Report an Issue**, choose **Bug Report** or **Feature Request** and describe it in a few words.
+**Open on GitHub** opens a filled-in form in your browser. You need a GitHub account, and issues are public, so read it through before you
+submit it.
+
+The form gets a few lines about your setup: the versions of Holistic and Windows, the layout, Eco Mode, the encoder, and the USB ids of your
+mouse and keyboard. You see them in Holistic first and can leave them out. Folders, file names, clips and your name are never in there.
 
 ## 11. All shortcuts
 

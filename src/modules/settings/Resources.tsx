@@ -112,6 +112,7 @@ export function EcoTable() {
           ["New thumbnails", "While Snapback is open", "Off"],
           ["Folder watching", "Always", "While Snapback is open"],
           ["Foreground game check, while DeskCtrl is open", "Every 2 s", "Every 5 s"],
+          ["Update check when Holistic starts", general.checkUpdates ? "Once" : "Off in General", "Off"],
         ].map(([k, a, b]) => <tr key={k} className="border-t border-(--line)"><td className="py-1.5 text-dim">{k}</td><td>{a}</td><td>{b}</td></tr>)}
       </tbody>
     </table>

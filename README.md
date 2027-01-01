@@ -104,11 +104,16 @@ game, lets you cut it, and puts a version that fits Discord on your clipboard.
 Open PowerShell in the folder with both files and run:
 
 ```powershell
-(Get-FileHash .\Holistic_0.1.0_x64-setup.exe -Algorithm SHA256).Hash -eq (-split (Get-Content .\SHA256SUMS.txt))[0]
+(Get-FileHash .\Holistic_*_x64-setup.exe -Algorithm SHA256).Hash -eq (-split (Get-Content .\SHA256SUMS.txt))[0]
 ```
 
 `True` means the installer is exactly the one that was published here. `False` means it is damaged or changed: delete it and download it
 again.
+
+### Updates
+
+From version 0.2.0 on, Holistic tells you when there is a new version. **Settings > General > Install & Restart** downloads and installs it;
+nothing is installed without that click. If you still have 0.1.0, download the new installer once and run it. Your clips and settings stay.
 
 ### Windows says "Windows protected your PC"
 
@@ -137,8 +142,8 @@ of your game.
 **Where are my files?** Recordings, clips and exports are in `Videos\Holistic` until you choose other folders in **Settings > Storage**.
 Settings and the clip list are in `%APPDATA%\Holistic`.
 
-**Something is broken, or I have an idea.** Open an [issue](../../issues). **Settings > Diagnostics** shows the versions that help to
-find a problem. Remove personal folder names before you post them.
+**Something is broken, or I have an idea.** Click **Settings > General > Report an Issue**. It opens a filled-in form on GitHub that you can
+check before you send it. You can also open an [issue](../../issues/new/choose) yourself.
 
 ## License and terms
 

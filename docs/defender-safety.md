@@ -14,7 +14,7 @@ would need it.
 | Changing a device on its own | Every change is listed first and waits for your click on **Change device**. |
 | Ending or changing other programs | If a mouse maker's software is in the way, Holistic says so and leaves it running. |
 | Autostart entries, scheduled tasks, hidden processes | Holistic runs when you start it, and shows a tray icon while it does. |
-| Packers, obfuscation, code loaded or changed at run time | The program is a normal Rust build. It does not update itself. |
+| Packers, obfuscation, code loaded or changed at run time | The program is a normal Rust build. An update is a normal installer, and only runs after you click **Install & Restart**. |
 
 ## What it does that can look unusual
 
@@ -40,6 +40,10 @@ would need it.
   nor installs OpenRGB or the driver OpenRGB may use.
 - **List USB devices** is off until you click it. It lists names and ids and sends nothing to the device.
 - **The "Clipped 30s" banner** is an ordinary topmost window that ignores clicks, not an overlay in the game.
+- **Updates**: when it starts, Holistic asks GitHub once whether there is a new version, unless Eco Mode is on or the switch in
+  **Settings > General** is off. An update is downloaded from Holistic's releases, checked against the key built into the program, and started
+  as a normal installer with your rights. Without the right signature it is thrown away.
+- **Report an Issue** opens a link to GitHub in your browser. Holistic itself sends nothing.
 - **Network**: Froobies asks GamerPower, Epic Games and CheapShark for offers and loads the pictures. Nothing about you is sent, though like
   any website they see your IP address. WebView2, which draws the window, sends Microsoft diagnostic data of its own.
 
@@ -66,5 +70,6 @@ Signed builds collect reputation, which SmartScreen and Defender both take into 
 
 ## Before a release
 
+- `npm run app:latest` accepts the signature of the installer.
 - `cargo tree` shows no new dependency that hooks input, injects code or installs a driver.
 - After installing, `Get-MpThreatDetection` has no new entry for `Holistic.exe`.

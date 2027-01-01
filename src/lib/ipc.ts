@@ -20,7 +20,7 @@ export type SoundProfile = "pom" | "tactile" | "muted";
 export type SourceKind = "game" | "desktop" | "browser" | "unknown";
 
 export interface Settings {
-  general: { ecoMode: boolean; transparency: boolean; railCollapsed: boolean; closeToTray: boolean; freeWindowInGame: boolean };
+  general: { ecoMode: boolean; transparency: boolean; railCollapsed: boolean; closeToTray: boolean; freeWindowInGame: boolean; checkUpdates: boolean };
   modules: Record<ModuleId, boolean>;
   paths: {
     recordings: string; clips: string; proxies: string;
@@ -58,6 +58,8 @@ export interface Policy {
   foregroundPollSeconds: number | null;
   /** DeskCtrl may ask a device itself for its battery, if that is switched on. */
   deviceChecks: boolean;
+  /** Holistic may look for a new version when it starts. */
+  updateChecks: boolean;
   animations: boolean;
   blur: boolean;
 }
@@ -216,8 +218,12 @@ interface Events {
 export const api = {
   boot: () => invoke<{ settings: Settings; policy: Policy; view: ViewId | "" }>("app_boot"),
   windowSaved: () => invoke<void>("window_saved"),
+  /** Refuses while a recording, export or trim runs. Otherwise stops the replay buffer and returns whether it was on. */
+  prepareUpdate: () => invoke<boolean>("update_prepare"),
   startupWarnings: () => invoke<string[]>("startup_warnings"),
   diagnostics: (reprobe = false) => invoke<Diagnostics>("app_diagnostics", { reprobe }),
+  /** Windows version and processor type. */
+  system: () => invoke<{ os: string; arch: string }>("app_system"),
   saveSettings: (settings: Settings) =>
     invoke<{ settings: Settings; policy: Policy; warnings: string[] }>("settings_save", { settings }),
   setActiveView: (view: ViewId) => invoke<void>("set_active_view", { view }),

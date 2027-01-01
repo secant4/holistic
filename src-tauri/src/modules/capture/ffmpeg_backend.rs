@@ -559,7 +559,7 @@ mod tests {
                         let sound = series(
                             exe,
                             out,
-                            ["-af", "bandpass=f=5000:w=200,asetnsamples=240,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-"],
+                            ["-af", "bandpass=f=14000:w=200,asetnsamples=240,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-"],
                             "lavfi.astats.Overall.RMS_level",
                         );
                         (name.clone(), onsets(&picture, 150.0), onsets(&sound, -62.0))

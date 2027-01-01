@@ -42,7 +42,9 @@ theme.json
 /proxies/
 /thumbnails/
 
-# Keys and local configuration
+# Keys and local configuration. The key that signs updates (holistic.key) belongs in ~/.tauri, and nowhere else.
+.tauri/
+*.key.pub
 .env
 .env.*
 !.env.example

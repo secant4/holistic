@@ -101,6 +101,11 @@ impl CaptureManager {
         self.with(|i| i.status.state == RecState::Recording || i.status.replay_armed)
     }
 
+    /// From the click on record until the file is complete.
+    pub fn recording_or_about_to(&self) -> bool {
+        self.with(|i| matches!(i.status.state, RecState::Starting | RecState::Recording | RecState::Stopping))
+    }
+
     /// Replay buffer armed, recording running.
     pub fn flags(&self) -> (bool, bool) {
         self.with(|i| (i.status.replay_armed, i.status.state == RecState::Recording))

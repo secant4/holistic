@@ -21,6 +21,9 @@ update of Windows or a driver, and nobody promises support or fixes. Keep a back
 - Holistic goes online for these things only:
   - **Froobies** asks GamerPower, Epic Games and CheapShark for offers and loads their pictures, by default only while Froobies is open.
     Like any website you visit, they can see your IP address. You can switch off each source, or Froobies as a whole, in Settings.
+  - **Updates:** Holistic asks GitHub once per start whether there is a new version. GitHub sees your IP address, as with any website. You can
+    switch this off in Settings, and Eco Mode skips it. An update is only downloaded and installed when you click **Install & Restart**.
+  - **Report an Issue** opens a filled-in form on GitHub in your browser. Nothing is sent until you submit it there.
   - **Installing FFmpeg** from within Holistic uses Microsoft's `winget`, and only after you click the button.
   - Links to offers open in your browser.
 - **Microsoft's part:** the window is drawn by Microsoft Edge WebView2, a part of Windows 11. WebView2 sends Microsoft diagnostic data

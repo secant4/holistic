@@ -6,6 +6,7 @@ import { closeTop } from "./lib/escape";
 import { api, useEvent, type Job, type ViewId } from "./lib/ipc";
 import { applyLook, navOf, type Nav } from "./lib/look";
 import { attempt, beforeClose, useApp, usePick } from "./lib/store";
+import { checkOnStart } from "./lib/updates";
 import { available, VIEWS } from "./shell/modules";
 import { Dock, Rail, StatusBar, TopBar } from "./shell/Shell";
 import { leaveFullscreen, toggleFullscreen } from "./shell/WindowButtons";
@@ -33,6 +34,8 @@ function useBackend() {
         const [capture, sample, jobs, warnings] = await Promise.all([api.capture.status(), api.lastSample(), api.editor.jobs(), api.startupWarnings()]);
         useApp.setState({ capture, sample, queue: pending(jobs) });
         warnings.forEach((w) => toast(w, "error"));
+        // Once per real start, after everything else. Coming back from the tray is none.
+        if (!view) setTimeout(() => void checkOnStart(), 5000);
       } catch (e) {
         toast(`Could not reach the Holistic backend: ${String(e)}`, "error");
       }

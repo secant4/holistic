@@ -32,6 +32,8 @@ pub struct General {
     pub close_to_tray: bool,
     /// While capturing, a window nobody can see is closed to the tray so WebView2 gives its memory back.
     pub free_window_in_game: bool,
+    /// Ask GitHub once when Holistic starts.
+    pub check_updates: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -236,7 +238,7 @@ impl Default for Sound {
 }
 impl Default for General {
     fn default() -> Self {
-        Self { eco_mode: false, transparency: true, rail_collapsed: false, close_to_tray: true, free_window_in_game: true }
+        Self { eco_mode: false, transparency: true, rail_collapsed: false, close_to_tray: true, free_window_in_game: true, check_updates: true }
     }
 }
 impl Default for Modules {

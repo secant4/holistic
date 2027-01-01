@@ -1,6 +1,6 @@
 [package]
 name = "holistic"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Modular Windows 11 desktop suite"
 
@@ -26,7 +26,9 @@ tauri = { version = "2.13.1", features = ["protocol-asset", "tray-icon"] }
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-opener = "2.7.3"
+tauri-plugin-process = "2.4.0"
 tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls"] }
 thiserror = "2.0.30"
 tokio = { version = "1.55.1", features = ["time", "sync", "rt", "macros"] }
 trash = "5.4.2"

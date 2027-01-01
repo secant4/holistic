@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { ArrowUpRight, Compass, FolderOpen, Play, SearchX } from "lucide-react";
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowUpRight, Bug, Compass, FolderOpen, Play, SearchX } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { previewSound } from "../../audio";
 import { cx, Empty, Field, GlassBadge, GlassButton, GlassPanel, GlassToggle, Highlight, IconButton, Marked, Segmented, Slider, TextField } from "../../components/glass";
 import { api, type Diagnostics, type ModuleId, type Settings } from "../../lib/ipc";
@@ -9,9 +9,12 @@ import { VIEWS } from "../../shell/modules";
 import { find, panels, TABS, type Entry, type Tab } from "./entries";
 import { TRANSLUCENT } from "../../lib/look";
 import { AccentPicker, GlassOpacity, LayoutPicker, ThemePicker } from "./Look";
+import { Updates } from "./Updates";
 import { Budgets, copyReport, EcoTable, GRABS, Usage } from "./Resources";
 
-interface Ctx { s: Settings; set: (change: (s: Settings) => void) => void; diag?: Diagnostics; load: (reprobe?: boolean) => Promise<void> }
+const ReportIssue = lazy(() => import("./ReportIssue").then((m) => ({ default: m.ReportIssue })));
+
+interface Ctx { s: Settings; set: (change: (s: Settings) => void) => void; diag?: Diagnostics; load: (reprobe?: boolean) => Promise<void>; report: () => void }
 interface Item extends Entry {
   render: (c: Ctx) => ReactNode;
   /** Left out of its tab otherwise. The search still finds it, and it then says what it needs. */ when?: (s: Settings) => boolean;
@@ -106,6 +109,8 @@ const ITEMS: Item[] = [
   },
   toggle({ id: "chime", tab: "Sound", group: "Clips", label: "Chime when a clip is saved", hint: "Also plays in games, without the window. A recording of the desktop sound picks it up.", keywords: "snapback medal confirmation notification sound" }, (s) => s.sound.chime, (s, v) => void (s.sound.chime = v)),
 
+  { id: "updates", tab: "General", group: "Updates", label: "Check for updates", keywords: "update upgrade new version release download install restart github about", render: () => <Updates /> },
+  toggle({ id: "check-updates", tab: "General", group: "Updates", label: "Check for updates on startup", hint: "One small request to GitHub each time Holistic starts, none after that. Skipped in Eco Mode.", keywords: "automatic auto update version internet" }, (s) => s.general.checkUpdates, (s, v) => void (s.general.checkUpdates = v)),
   moduleToggle("snapback", "Clip library and folder watching"),
   moduleToggle("editor", "Timeline, proxies and exports"),
   moduleToggle("capture", "Recording, replay buffer and global hotkeys"),
@@ -116,11 +121,20 @@ const ITEMS: Item[] = [
   toggle({ id: "ask-battery", tab: "General", group: "DeskCtrl", label: "Ask mice and keyboards directly", hint: "For battery and settings of known models, when you open DeskCtrl or read again. Pauses in Eco Mode and while a game runs. A change is only made after you confirm it.", keywords: "mouse keyboard battery hid usb razer logitech wooting sora aula dpi polling telemetry" }, (s) => s.deskctrl.askBattery, (s, v) => void (s.deskctrl.askBattery = v)),
   toggle({ id: "open-rgb", tab: "General", group: "DeskCtrl", label: "Use OpenRGB for colors", hint: "Needs OpenRGB with its SDK server running on this PC. DeskCtrl can then give your devices the color of a profile. Nothing leaves the PC.", keywords: "rgb light color lighting openrgb" }, (s) => s.deskctrl.openRgb, (s, v) => void (s.deskctrl.openRgb = v)),
   {
-    id: "tour", tab: "General", group: "Help", label: "Guided tour", hint: "Home, Eco Mode, clips, Discord export and DeskCtrl in about a minute.", keywords: "tutorial onboarding help guide walkthrough introduction learn start",
+    id: "tour", tab: "General", group: "About & Support", label: "Guided tour", hint: "Home, Eco Mode, clips, Discord export and DeskCtrl in about a minute.", keywords: "tutorial onboarding help guide walkthrough introduction learn start",
     render: () => (
       <div className="flex items-center justify-between gap-4">
         <span><Marked>Guided tour</Marked><span className="label block"><Marked>Home, Eco Mode, clips, Discord export and DeskCtrl in about a minute.</Marked></span></span>
         <GlassButton icon={Compass} onClick={() => useApp.getState().startTour()}>Start</GlassButton>
+      </div>
+    ),
+  },
+  {
+    id: "report", tab: "General", group: "About & Support", label: "Report an issue", hint: "A bug or an idea. Opens a filled-in form on GitHub, and you see everything before it is sent.", keywords: "bug feedback feature request idea problem broken contact support github diagnostics",
+    render: ({ report }) => (
+      <div className="flex items-center justify-between gap-4">
+        <span><Marked>Report an issue</Marked><span className="label block"><Marked>A bug or an idea. Opens a filled-in form on GitHub, and you see everything before it is sent.</Marked></span></span>
+        <GlassButton icon={Bug} className="shrink-0" onClick={report}>Report an Issue</GlassButton>
       </div>
     ),
   },
@@ -209,6 +223,7 @@ export default function SettingsView() {
   const { settings, update, search, tab } = usePick("settings", "update", "search", "tab");
   const [diag, setDiag] = useState<Diagnostics>();
   const [target, setTarget] = useState<string>();
+  const [reporting, setReporting] = useState(false);
   const load = (reprobe = false) => attempt(api.diagnostics(reprobe)).then(setDiag);
   useEffect(() => void load(), [settings!.paths]);
   const query = search.trim();
@@ -224,7 +239,7 @@ export default function SettingsView() {
     useApp.setState({ search: "", tab: to });
     setTarget(id);
   };
-  const ctx: Ctx = { s: settings!, set: update, diag, load };
+  const ctx: Ctx = { s: settings!, set: update, diag, load, report: () => setReporting(true) };
 
   return (
     <div className="mx-auto grid max-w-[880px] gap-3">
@@ -249,6 +264,8 @@ export default function SettingsView() {
         })}
       </Highlight>
       {query && !shown.length && <div className="h-64"><Empty icon={SearchX} title={`Nothing found for “${query}”`}>Try another word, such as sound, folder or hotkey.</Empty></div>}
+      {!query && tab !== "General" && <button type="button" className="label justify-self-end px-1 hover:text-ink hover:underline" onClick={ctx.report}>Report an issue</button>}
+      {reporting && <Suspense fallback={null}><ReportIssue onClose={() => setReporting(false)} /></Suspense>}
     </div>
   );
 }

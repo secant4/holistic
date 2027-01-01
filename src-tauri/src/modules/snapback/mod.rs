@@ -37,6 +37,12 @@ pub struct Snapback {
     trim_slot: Mutex<()>,
 }
 
+impl Snapback {
+    pub fn trimming(&self) -> bool {
+        matches!(self.trim_slot.try_lock(), Err(std::sync::TryLockError::WouldBlock))
+    }
+}
+
 fn is_clip(p: &Path) -> bool {
     let name = p.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
     !name.ends_with(".part.mp4") && name.rsplit_once('.').is_some_and(|(_, e)| EXTENSIONS.contains(&e))

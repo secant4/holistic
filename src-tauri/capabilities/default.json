@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: window controls, events and file pickers only. Everything else goes through typed commands.",
+  "description": "Main window: window controls, events, file pickers, signed updates and links to Holistic's own GitHub page. Everything else goes through typed commands.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -11,6 +11,9 @@
     "core:window:allow-close",
     "core:window:allow-set-fullscreen",
     "dialog:allow-open",
-    "dialog:allow-save"
+    "dialog:allow-save",
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://github.com/secant4/holistic/*" }] },
+    "updater:default",
+    "process:allow-restart"
   ]
 }
