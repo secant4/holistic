@@ -46,9 +46,11 @@ game, lets you cut it, and puts a version that fits Discord on your clipboard.
 
 ![DeskCtrl with battery levels and a profile](docs/images/deskctrl.webp)
 
-- See the battery of your mouse and keyboard, if Windows knows it.
+- See the battery of your mouse and keyboard. If Windows doesn't know it, Holistic can ask many Razer and Logitech mice and a few others
+  directly, without their maker's software. A badge says where each level comes from.
 - Note DPI, polling rate and key layout for each game. The right profile comes up when the game is in front.
-- It only reads. It never changes your devices, remaps keys or sends input to a game.
+- On [supported devices](docs/devices.md), change DPI, polling rate and sleep time. Nothing is sent until you confirm the exact change.
+- No driver, no hooks, no key remapping, no input sent to a game. Devices are left alone in Eco Mode and while a game runs.
 
 ### Froobies: free games in time
 

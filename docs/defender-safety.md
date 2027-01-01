@@ -10,7 +10,9 @@ would need it.
 | Kernel drivers, services, admin rights | Everything runs as your user, and the installer asks for no elevation. |
 | Keyboard or mouse hooks, injected DLLs, overlays inside a game | No key remapping. Games are recorded from the display. |
 | Simulated input | Macros in a profile are notes; nothing plays them. |
-| Writing to USB devices | DPI, polling rate and lighting in a profile are targets to set in the maker's software. |
+| Firmware updates, key maps or macros sent to a device | Only battery, DPI, polling rate, sleep time and the choice of an onboard profile are supported. |
+| Changing a device on its own | Every change is listed first and waits for your click on **Change device**. |
+| Ending or changing other programs | If a mouse maker's software is in the way, Holistic says so and leaves it running. |
 | Autostart entries, scheduled tasks, hidden processes | Holistic runs when you start it, and shows a tray icon while it does. |
 | Packers, obfuscation, code loaded or changed at run time | The program is a normal Rust build. It does not update itself. |
 
@@ -21,10 +23,21 @@ would need it.
 - **The program in front** is read once a second during a capture, and every few seconds while DeskCtrl is open, to name clips and switch
   profiles. That is its path and window title. It opens the process only to ask for the path, not for its memory.
 - **The list of games** Windows keeps for its Game Bar is read from the registry, never written.
-- **Battery levels** come from the device properties Windows already has. No device is opened.
-- **The read-only look on the device** is off until you switch it on in DeskCtrl or Settings. It is for devices whose level Windows does not
-  have, and only asks those that list a battery in the USB standard's own report. The device is opened without read or write access,
-  keyboard and mouse input is never opened, and nothing is written. A test fails if that code ever gains a call that could.
+- **Battery levels** come from the device properties Windows already has. No device is opened for that.
+- **Asking devices directly** is off until you switch it on in DeskCtrl or Settings. Then, when you open DeskCtrl or read again:
+  - Models in the built-in table get the same question their maker's software asks: which battery level, DPI, polling rate and sleep time
+    do you have? A question is itself a small packet sent to the device. It changes no setting.
+  - Any other device is only checked for the battery report of the USB standard, without read or write access and without sending anything.
+  - Keyboard input is never opened. Razer mice take these questions through the mouse's own collection, which is opened without read or write
+    access, so movement and clicks are not seen.
+  - It pauses in Eco Mode, while a game has a window open and while Easy Anti-Cheat, BattlEye or Vanguard's service runs. It sends nothing
+    on a timer, except to a sleeping mouse: up to six more tries, five seconds apart, while DeskCtrl is in front.
+- **Changing a device** uses the same way, only for models in the table and only after you confirmed the change. Values the device does not
+  offer are refused, and Holistic reads the value back afterwards.
+- **Mouse makers' software** is found by reading the list of installed programs in the registry and the names of running programs, once per
+  session and when you read again. Nothing is written. **Open** starts the program the way the Start menu does.
+- **OpenRGB** is off until you switch it on. Holistic then talks to OpenRGB's own server on this PC (`127.0.0.1:6742`). It neither includes
+  nor installs OpenRGB or the driver OpenRGB may use.
 - **List USB devices** is off until you click it. It lists names and ids and sends nothing to the device.
 - **The "Clipped 30s" banner** is an ordinary topmost window that ignores clicks, not an overlay in the game.
 - **Network**: Froobies asks GamerPower, Epic Games and CheapShark for offers and loads the pictures. Nothing about you is sent, though like

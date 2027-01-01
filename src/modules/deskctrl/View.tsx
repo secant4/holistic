@@ -1,16 +1,18 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { Copy, Download, Keyboard, Mouse, Plus, Trash2, Upload, X } from "lucide-react";
+import { Copy, Download, Keyboard, Lightbulb, Mouse, Plus, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GlassButton, cx, Empty, Field, IconButton, LoadState, GlassPanel, GlassBadge, Segmented, Select, TextField } from "../../components/glass";
 import { api, useEvent, type Device, type Devices } from "../../lib/ipc";
 import { attempt, usePick } from "../../lib/store";
+import { changesFor, pick, SUPPORT as BADGES } from "./battery";
 import { BatteryCards } from "./BatteryCards";
+import { ConfirmChanges, DeviceSetup } from "./DeviceSetup";
 import { duplicateProfile, exportProfile, importProfile, newProfile, POLLING_RATES, type Binding, type Profile } from "./profile";
+import { useDevices } from "./useDevices";
 
-const SUPPORT: Record<Device["support"], { label: string; tone: "good" | "accent" | "neutral" }> = {
-  softwareManaged: { label: "Profile Only", tone: "accent" },
-  readOnly: { label: "Profile Only", tone: "accent" },
-  unsupported: { label: "Unsupported", tone: "neutral" },
+const SUPPORT: Record<Device["support"], { text: string; tone: "good" | "warn" | "accent" | "neutral" }> = {
+  softwareManaged: { text: "Profile Only", tone: "accent" },
+  ...BADGES,
 };
 const ACTIONS = [{ value: "key", label: "Key" }, { value: "macro", label: "Macro" }, { value: "disabled", label: "Disabled" }] as const;
 
@@ -32,7 +34,11 @@ export default function DeskView() {
   const [devices, setDevices] = useState<Devices>();
   const [active, setActive] = useState<string | null>(null);
   const [selected, setSelected] = useState<string>();
-  const hid = settings!.deskctrl.hidEnabled;
+  const [applying, setApplying] = useState(false);
+  const { hidEnabled: hid, openRgb } = settings!.deskctrl;
+  const connected = useDevices();
+  const shown = (["mouse", "keyboard"] as const).flatMap((k) => pick(connected.data?.devices ?? [], k) ?? []);
+  const mouse = shown.find((d) => d.setup && (d.setup.can.dpi === "write" || d.setup.can.polling === "write"));
 
   const loadProfiles = () => api.desk.profiles().then((p) => { setProfiles(p); setError(undefined); }, (e) => setError(String(e)));
   useEffect(() => {
@@ -65,6 +71,10 @@ export default function DeskView() {
     const path = await save({ defaultPath: `${p!.name.replace(/[<>:"/\\|?*]/g, "_")}.json`, filters: [{ name: "DeskCtrl profile", extensions: ["json"] }] });
     if (path && (await attempt(api.desk.writeFile(path, exportProfile(p!)).then(() => true)))) toast("Profile exported");
   };
+  const applyProfile = () => {
+    if (changesFor(p!, mouse!.setup!).length) setApplying(true); else toast(`${mouse!.name} is already set to what it can take from this profile`);
+  };
+  const paint = () => attempt(api.desk.paint(p!.lightingColor)).then((n) => n !== undefined && toast(n ? `OpenRGB set ${n} ${n === 1 ? "device" : "devices"}` : "OpenRGB knows no device with lights", n ? undefined : "error"));
   const addExe = (text: string) => {
     const exe = text.trim();
     if (!/^[^\\/:*?"<>|]+\.exe$/i.test(exe)) return toast("Enter a program name such as WutheringWaves.exe", "error");
@@ -75,7 +85,9 @@ export default function DeskView() {
 
   return (
     <div className="grid gap-3">
-    <BatteryCards />
+    <BatteryCards devices={connected} />
+    {shown.filter((d) => d.setup).map((d) => <DeviceSetup key={d.model} device={d} devices={connected} />)}
+    {applying && p && mouse && <ConfirmChanges device={mouse} changes={changesFor(p, mouse.setup!)} devices={connected} onClose={() => setApplying(false)} />}
     <div className="grid items-start gap-3 lg:grid-cols-[250px_1fr]">
       <div className="grid gap-3">
         <div data-tour="profiles"><GlassPanel title="Profiles" actions={<><IconButton label="Import profile" icon={Upload} onClick={doImport} /><IconButton label="New profile" icon={Plus} onClick={() => add(newProfile())} /></>}>
@@ -97,7 +109,7 @@ export default function DeskView() {
             {devices?.devices.map((d) => (
               <li key={d.id} className="flex items-start gap-2.5">
                 {d.kind === "mouse" ? <Mouse size={15} className="mt-0.5 text-dim" /> : <Keyboard size={15} className="mt-0.5 text-dim" />}
-                <div className="min-w-0"><div className="truncate" title={d.name}>{d.name}</div>{d.usb && <UsbDetails usb={d.usb} />}<GlassBadge tone={SUPPORT[d.support].tone}>{SUPPORT[d.support].label}</GlassBadge></div>
+                <div className="min-w-0"><div className="truncate" title={d.name}>{d.name}</div>{d.usb && <UsbDetails usb={d.usb} />}<GlassBadge tone={SUPPORT[d.support].tone}>{SUPPORT[d.support].text}</GlassBadge></div>
               </li>
             ))}
           </ul>
@@ -113,11 +125,13 @@ export default function DeskView() {
         <GlassPanel><Empty icon={Keyboard} title="Create your first profile">Keep DPI, polling and key layouts per game, and switch automatically when the game is in front.<GlassButton variant="primary" onClick={() => add(newProfile())}>New profile</GlassButton></Empty></GlassPanel>
       ) : (
         <div key={p.id} className="grid gap-3">
-          <p className="label px-1">Profiles hold targets and switch with your games. Holistic does not write to your devices or remap keys yet, so set the same values on the device itself.</p>
-          <GlassPanel title={p.name} actions={<><IconButton label="Duplicate" icon={Copy} onClick={() => add(duplicateProfile(p))} /><IconButton label="Export" icon={Download} onClick={doExport} /><IconButton label="Delete profile" icon={Trash2} onClick={async () => { const l = await attempt(api.desk.remove(p.id)); if (l) { setProfiles(l); toast(`Deleted ${p.name}`); } }} /></>}>
+          <p className="label px-1">{mouse ? `Profiles switch with your games and change nothing by themselves. Apply… sets DPI and polling rate on the ${mouse.name}, after you confirm.` : "Profiles hold targets and switch with your games. They change nothing on your devices, so set the same values there."} Key and button maps are notes: Holistic remaps nothing.</p>
+          <GlassPanel title={p.name} actions={<>{mouse && <GlassButton onClick={applyProfile}>Apply to mouse…</GlassButton>}<IconButton label="Duplicate" icon={Copy} onClick={() => add(duplicateProfile(p))} /><IconButton label="Export" icon={Download} onClick={doExport} /><IconButton label="Delete profile" icon={Trash2} onClick={async () => { const l = await attempt(api.desk.remove(p.id)); if (l) { setProfiles(l); toast(`Deleted ${p.name}`); } }} /></>}>
             <div className="grid gap-4 md:grid-cols-2">
               <Field label="Name"><TextField value={p.name} onCommit={(name) => name.trim() && change({ name: name.trim() })} /></Field>
               <Field label="Lighting color"><input key={p.lightingColor} type="color" defaultValue={p.lightingColor} onBlur={(e) => e.target.value !== p.lightingColor && change({ lightingColor: e.target.value })} className="h-[30px] w-16 rounded-lg bg-transparent" /></Field>
+              {openRgb && <div className="-mt-2 md:col-start-2"><GlassButton icon={Lightbulb} onClick={paint} title="Gives every device OpenRGB controls this color">Set color with OpenRGB</GlassButton></div>}
+              {!openRgb && connected.data?.openRgb && <div className="-mt-2 md:col-start-2"><GlassButton icon={Lightbulb} onClick={() => update((s) => void (s.deskctrl.openRgb = true))} title="Lets Holistic talk to OpenRGB's server on this PC">Use OpenRGB for colors</GlassButton></div>}
               <div>
                 <span className="label mb-1 block">DPI stages</span>
                 <div className="flex flex-wrap gap-1.5">

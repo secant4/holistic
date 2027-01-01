@@ -22,6 +22,8 @@
 | Desktop Duplication (`ddagrab`) | Display capture | Displays are captured through GDI (`gdigrab`) instead, which is slower. |
 | Win32 | Source list, foreground program name, job objects | Always present. |
 | `hidapi` (`hid` Cargo feature, on by default, pure-Rust backend) | Listing USB mice and keyboards | The Devices panel says the adapter is not in this build. |
+| Windows HID functions (same feature) | Battery and settings of known mice and keyboards | Only levels that Windows has are shown. |
+| OpenRGB with its SDK server | Setting the color of a profile | DeskCtrl says that OpenRGB does not answer. |
 
 FFmpeg is not bundled. Holistic looks at the path in Settings, then `bin\` beside the program, then PATH, including the saved PATH in the
 registry, so a fresh install is found without a restart.
@@ -106,10 +108,21 @@ shared system pages once per process. Nothing is sampled while the window is gon
 **Offline offers.** If the first refresh ever fails on every source, Froobies shows four always-free games marked as
 built in. They vanish once any source answers.
 
+**Device engine.** `modules/deskctrl/engine` talks to mice and keyboards. `table.json` says which adapter speaks to which model and what
+it may do; each adapter implements `PeripheralDriver`; `gate` refuses whatever the table does not allow before anything is sent. Only
+`wire.rs` sends, and a test checks that. It opens just the matching collection instead of using `hidapi`, which opens every HID device on
+the PC, keyboards included, to build its list. Table, registry and devices are read when DeskCtrl first asks, never at start.
+
+**Protocol sources.** The adapters were written for Holistic from what these projects document; no code was copied:
+[OpenRazer](https://github.com/openrazer/openrazer), [Solaar](https://github.com/pwr-Solaar/Solaar),
+[Wooting RGB SDK](https://github.com/WootingKb/wooting-rgb-sdk),
+[Wooting Profile Switcher](https://github.com/ShayBox/Wooting-Profile-Switcher),
+[Wireless Device Battery Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) and the
+[OpenRGB SDK description](https://github.com/CalcProgrammer1/OpenRGB/blob/master/Documentation/OpenRGBSDK.md).
+
 ## Native hooks to enable next
 
 1. **Windows Graphics Capture** as a second `CaptureBackend`: real window capture for games, no GDI.
-2. **`hidapi` writes**: one device at a time, read-back after each write, opt-in per device.
 
 ## Known limits
 
@@ -122,10 +135,10 @@ built in. They vanish once any source answers.
 - **The editor draws no waveforms.** Audio clips are plain blocks.
 - **Display numbers** follow Win32 order for labels and DXGI order for capture. They normally agree, but can differ
   with several GPUs.
-- **Battery levels come from Windows**, which only has them for Bluetooth devices that report one. The optional second look reads the
-  standard USB battery report. Most wireless mice and keyboards with their own receiver have none and keep the level to the maker's
-  software: a Razer Viper V3 Pro on its receiver and an AULA F75 HE on USB both showed nothing in either place. Reading those needs a
-  command written to the device, which is ruled out.
+- **Most device adapters were never tried on real hardware.** Reading works on a Razer Viper V3 Pro with its receiver. Everything else,
+  including every change of a setting, was only tested against simulated devices.
+- **The AULA F75 HE has no readable battery level.** Its standard reports have none, and the one private report that can be read stays all
+  zero until AULA's software sends a command. `Probe HID` shows that, so the level can be added if a later firmware offers one.
 - **List USB devices opens every USB input device for a moment** to read its name, without read or write access. That is how `hidapi` works,
   and why it only runs on a click.
 - **How much the glass opacity shows depends on Windows.** Liquid Glass and Midnight Aurora use Acrylic, which shows what is behind the
@@ -134,7 +147,7 @@ built in. They vanish once any source answers.
 - **Hardware encoding is for AMD only** (AMF). With other graphics cards the processor encodes (x264).
 - **No snap layouts when pointing at Maximize**, since Holistic draws that button itself. Win+Z and dragging to an edge work.
 - **A game in exclusive fullscreen hides the clip banner.** The chime still plays.
-- **DeskCtrl never writes to a device and does not remap keys.** Remapping needs a low-level keyboard hook, which
+- **DeskCtrl does not remap keys.** Remapping needs a low-level keyboard hook, which
   anti-cheat software can object to, so that should be a deliberate decision.
 - **The editor preview plays one audio stream.** The export mixes every track.
 - **Nothing is code-signed.** See `defender-safety.md`.

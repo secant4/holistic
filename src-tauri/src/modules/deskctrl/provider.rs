@@ -1,6 +1,5 @@
-//! Device access is split in two on purpose.
-//! The software layer stores targets and switches profiles; it always works and never touches a device.
-//! The HID layer (feature `hid`, plus a runtime opt-in) only lists devices. Nothing here can write to one.
+//! The list of devices. The software layer stores targets and switches profiles; it always works and never touches a device.
+//! The HID layer (feature `hid`, plus a runtime opt-in) only lists what is connected. Talking to a device is `engine`'s part.
 use crate::error::Result;
 use serde::Serialize;
 
@@ -9,9 +8,10 @@ use serde::Serialize;
 #[cfg_attr(not(feature = "hid"), allow(dead_code))]
 pub enum Support {
     SoftwareManaged,
-    /// Has a vendor interface an adapter could use one day; information only for now.
+    /// The ones below are those of the engine's table.
+    Verified,
+    Partial,
     ReadOnly,
-    /// Only the standard interfaces Windows owns; there is nothing to configure.
     Unsupported,
 }
 
@@ -90,7 +90,6 @@ fn group(list: impl Iterator<Item = Interface>) -> Vec<Device> {
         name: String,
         mouse: bool,
         keyboard: bool,
-        vendor: bool,
     }
     let mut map = std::collections::BTreeMap::<(u16, u16), Seen>::new();
     for i in list {
@@ -103,7 +102,6 @@ fn group(list: impl Iterator<Item = Interface>) -> Vec<Device> {
         }
         s.mouse |= (i.usage_page, i.usage) == (1, 2);
         s.keyboard |= (i.usage_page, i.usage) == (1, 6);
-        s.vendor |= i.usage_page >= 0xFF00;
     }
     map.into_iter()
         .filter(|(_, s)| s.mouse || s.keyboard)
@@ -116,10 +114,25 @@ fn group(list: impl Iterator<Item = Interface>) -> Vec<Device> {
                 (true, false) => "mouse",
                 _ => "keyboard",
             },
-            support: if s.vendor { Support::ReadOnly } else { Support::Unsupported },
+            support: support(&format!("{vid:04X}:{pid:04X}")),
             usb: Some(Usb { vid, pid, manufacturer: s.manufacturer }),
         })
         .collect()
+}
+
+#[cfg(feature = "hid")]
+fn support(model: &str) -> Support {
+    use super::engine;
+    match engine::look_up(model).map(|e| e.support()) {
+        Some(engine::Support::Verified) => Support::Verified,
+        Some(engine::Support::Partial) => Support::Partial,
+        Some(engine::Support::ReadOnly) => Support::ReadOnly,
+        Some(engine::Support::Unsupported) | None => Support::Unsupported,
+    }
+}
+#[cfg(all(test, not(feature = "hid")))]
+fn support(_: &str) -> Support {
+    Support::Unsupported
 }
 
 #[cfg(test)]
@@ -139,7 +152,7 @@ mod tests {
         let list = [i(1, "", "", 1, 2), i(1, "Maker", "Mouse", 0xFF00, 1), i(2, "", "Keys", 1, 6), i(3, "", "Headset", 12, 1)];
         let d = group(list.into_iter());
         assert_eq!(d.len(), 2);
-        assert_eq!((d[0].name.as_str(), d[0].kind, d[0].support), ("Mouse", "mouse", Support::ReadOnly));
+        assert_eq!((d[0].name.as_str(), d[0].kind, d[0].support), ("Mouse", "mouse", Support::Unsupported));
         assert_eq!(d[0].usb, Some(Usb { vid: 1, pid: 1, manufacturer: "Maker".into() }));
         assert_eq!((d[1].kind, d[1].support), ("keyboard", Support::Unsupported));
     }

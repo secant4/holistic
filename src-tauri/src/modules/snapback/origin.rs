@@ -1,6 +1,6 @@
 //! Tells a game clip from a desktop recording: by the program in front while capturing, or by how other recorders name
 //! and sort their files. Read-only: paths, window titles, and the list of games Windows keeps for its Game Bar.
-use crate::foreground::Front;
+use crate::foreground::{self, Front};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::VecDeque,
@@ -174,6 +174,13 @@ fn of_front(f: &Front) -> Origin {
     classify(f, listed_by_windows(&f.exe), MARKERS.iter().any(|m| dir.join(m).is_file()))
 }
 
+/// The name of a game that has a window right now, in front or not. A launcher is not the game yet.
+pub fn running_game() -> Option<String> {
+    let programs = foreground::open_programs();
+    let origins = programs.iter().filter(|f| !stem(&f.exe).to_lowercase().contains("launcher")).map(of_front);
+    origins.into_iter().find(|o| o.kind == Kind::Game).map(|o| o.game)
+}
+
 /// Folders of recorders that name their files after the game.
 const RECORDERS: &[&str] = &["medal", "holistic", "captures", "radeon relive", "shadowplay", "nvidia", "xbox"];
 /// What recorders put in front of the date when they only know about the screen.
@@ -284,6 +291,18 @@ mod tests {
     fn guess(exe: &str, title: &str, fullscreen: bool, listed: bool, marked: bool) -> (&'static str, String) {
         let o = classify(&front(exe, title, fullscreen), listed, marked);
         (o.kind.as_str(), o.game)
+    }
+
+    /// Lists the open programs of this PC and what they count as.
+    #[test]
+    #[ignore]
+    fn real_programs() {
+        let t = Instant::now();
+        let game = running_game();
+        println!("running game: {game:?}, {:?}", t.elapsed());
+        for p in foreground::open_programs() {
+            println!("{:?} {}", of_front(&p).kind, stem(&p.exe));
+        }
     }
 
     #[test]

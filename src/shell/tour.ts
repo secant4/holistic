@@ -19,7 +19,7 @@ const STEPS: Step[] = [
   { view: "snapback", target: "kinds", title: "Games and desktop, kept apart", text: "Each game gets its own color and letters. Desktop and browser recordings stay grey. If one is filed wrong, open the clip and change it under From.", task: "Show only Games, then All", extra: "origins" },
   { view: "editor", target: "export", title: "Cut, then export", text: "Send a clip here from Snapback, or add media above. The Discord presets lower the resolution until the file fits the upload limit." },
   { view: "editor", title: "Straight into Discord", text: "With a Discord preset, the finished file goes to your clipboard.", task: "Try it here. This is only practice, nothing is exported.", extra: "discord" },
-  { view: "deskctrl", target: "battery", title: "Mouse and keyboard battery", text: "Holistic shows the level Windows knows, and only ever reads. Many gaming devices keep it to their maker's software; the badge then says so.", extra: "battery" },
+  { view: "deskctrl", target: "battery", title: "Mouse and keyboard battery", text: "Holistic shows the level Windows knows. If there is none, it can ask many gaming mice directly, once you allow that. The badge says where a level comes from.", extra: "battery" },
   { view: "deskctrl", target: "profiles", title: "A profile per game", text: "Keep DPI, polling rate and key layout for each game. Holistic shows the right one while that game is in front. It does not change the device." },
   { view: "home", title: "That was the tour", text: "You can start it again from Home, or in Settings under General." },
 ];

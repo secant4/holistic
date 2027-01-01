@@ -123,11 +123,43 @@ clips look best. **1080p60 High** is good for uploads elsewhere, and **1440p60 A
 
 From now on the right profile is shown as **Active** while that game is in front.
 
-**What it does not do:** a profile is a note. Holistic does not change your mouse or keyboard, so set the same values in the software of its
-maker. To share a profile with a friend, use **Export** and **Import**.
+**What it does not do:** switching profiles changes nothing on your devices, and the key list is a note. To share a profile with a friend, use
+**Export** and **Import**.
 
-**Why is there no battery level?** Windows only knows the level of devices that report it, mostly over Bluetooth. Many gaming mice and
-keyboards tell it only to their maker's software. Holistic then says so, and never guesses.
+### See the battery of a gaming mouse
+
+Windows only knows the level of devices that report it, mostly over Bluetooth. Most gaming mice on a wireless receiver don't. Holistic can ask
+many of them directly:
+
+1. Click **Try read-only HID check** on the card of your mouse. This switches the check on until you turn it off in **Settings**.
+2. If the card says **Asleep**, move the mouse. Holistic tries again for half a minute.
+
+| Badge | Meaning |
+| --- | --- |
+| **Direct HID (No OEM App)** | The device itself gave the level, without its maker's software. |
+| **Windows/BLE** | Windows knows the level. |
+| **Last Known** | The level from an earlier look, with its age. |
+| **Not exposed by Windows** | There is no level. The text below the badges says why. |
+| **Verified**, **Partial** | Everything, or only some of what Holistic offers for this model was tried on a real one. |
+| **Read-Only**, **Unsupported** | Holistic only reads from this model, or does not know how to talk to it. |
+| **OEM App Installed**, **Standalone HID** | The maker's software is on this PC, or it isn't and you don't need it. |
+
+Devices are only asked when you open DeskCtrl or click the round arrow, and never in Eco Mode or while a game or its anti-cheat runs. If the
+maker's software is running, Holistic waits until you click the arrow, so the two don't get in each other's way.
+
+### Change the mouse itself
+
+If Holistic can change your mouse, a box with its DPI, polling rate and sleep time appears below the cards. Pick new values and click
+**Change…**. Holistic shows the old and new values and sends nothing until you click **Change device**. **Apply to mouse…** does the same with
+the values of a profile. Changes are saved on the mouse and stay when Holistic is closed.
+
+Most of these controls were written from public protocol descriptions and not yet tried on real devices; the badge tells you which.
+[Supported devices](devices.md) has the list and explains how to add yours.
+
+### Lights with OpenRGB
+
+If you use [OpenRGB](https://openrgb.org), start its SDK server and switch on **Use OpenRGB for colors** in **Settings**. **Set color with
+OpenRGB** then gives your devices the color of the profile.
 
 ## 8. Never miss a free game
 

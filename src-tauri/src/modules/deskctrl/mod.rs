@@ -1,11 +1,16 @@
 mod battery;
+mod companion;
+#[cfg(feature = "hid")]
+mod engine;
 #[cfg(feature = "hid")]
 mod hid_battery;
+mod openrgb;
 pub mod provider;
 
 use crate::{
     error::{AppError, Result},
     foreground,
+    modules::snapback::origin,
     state::{now_ms, AppState},
 };
 use provider::{Device, PeripheralProvider, SoftwareProvider};
@@ -23,7 +28,7 @@ pub struct Binding {
     pub value: String,
 }
 
-/// Targets, not device state: nothing in a profile is written to hardware.
+/// Targets, not device state. DPI and polling rate reach a device only through [`desk_apply`], after a confirmation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Profile {
@@ -55,7 +60,7 @@ pub fn needs_worker(state: &AppState) -> bool {
 }
 
 /// Reads the name of the foreground program every few seconds while DeskCtrl is on screen, and sleeps otherwise:
-/// profiles hold targets only, so there is nothing to apply in the background. No hooks, no injection.
+/// a switch only changes what is shown, and nothing is applied in the background. No hooks, no injection.
 pub async fn run(app: AppHandle) {
     let state = app.state::<AppState>();
     let _w = state.metrics.worker("deskctrl");
@@ -97,16 +102,135 @@ pub struct Batteries {
     read_ms: i64,
     /// Whether this build can also ask devices.
     can_ask: bool,
+    /// Why the devices themselves were left alone, though that was wanted: `in Eco Mode`, `while … is running`.
+    paused: Option<String>,
+    /// OpenRGB is on this PC.
+    open_rgb: bool,
     devices: Vec<battery::Battery>,
 }
 
-/// Batteries of mice and keyboards: what Windows knows, then, if switched on, what the devices say. Read when the page
-/// asks, never on a timer.
+/// How much a look at the devices may do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Look {
+    /// Only what Windows knows. For coming back to the window.
+    Windows,
+    /// The page opened. Devices whose maker's program runs are left to it.
+    Open,
+    /// The user clicked.
+    Manual,
+    /// A device slept a moment ago. Like a click, without searching for programs again.
+    Retry,
+}
+
+const LAST_LEVELS: &str = "desk_battery_last";
+
+/// No device and no OpenRGB server is contacted in Eco Mode, or next to a game or its anti-cheat service.
+fn paused(state: &AppState, running: &[String]) -> Option<String> {
+    if !state.policy().device_checks {
+        return Some("in Eco Mode".into());
+    }
+    let game = origin::running_game().or_else(|| companion::anti_cheat(running).map(String::from));
+    game.map(|name| format!("while {name} is running"))
+}
+fn not_paused(state: &AppState) -> Result<()> {
+    match paused(state, &companion::running()) {
+        Some(why) => Err(AppError::msg(format!("This is paused {why}"))),
+        None => Ok(()),
+    }
+}
+
+/// Mice and keyboards: what Windows knows, then what the devices say. That second step needs the user's setting and a
+/// `look` that allows it. The page sets that when it opens, on its button, and for a few retries with a device that sleeps.
 #[tauri::command(async)]
-pub fn desk_battery(state: State<AppState>) -> Result<Batteries> {
+pub fn desk_battery(state: State<AppState>, look: Look) -> Result<Batteries> {
     state.require("deskctrl")?;
-    let ask = state.settings().deskctrl.ask_battery;
-    Ok(Batteries { read_ms: now_ms(), can_ask: cfg!(feature = "hid"), devices: battery::read(ask) })
+    let apps = companion::on_this_pc(look == Look::Manual);
+    let running = companion::running();
+    let wanted = look != Look::Windows && state.settings().deskctrl.ask_battery;
+    let paused = if wanted { paused(&state, &running) } else { None };
+    let mut found = battery::find();
+    for f in &mut found {
+        f.battery.app = companion::companion(&apps, &running, &f.battery.model, &f.battery.name);
+        #[cfg(feature = "hid")]
+        if wanted && paused.is_none() && !(look == Look::Open && f.battery.app.as_ref().is_some_and(|a| a.running)) && f.battery.percent.is_none() {
+            f.ask();
+        }
+    }
+    let mut devices: Vec<battery::Battery> = found.into_iter().map(|f| f.battery).collect();
+    devices.sort_by_key(|b| b.percent.is_none());
+    let now = now_ms();
+    let before = state.db.get_setting(LAST_LEVELS)?;
+    let mut memory: battery::Memory = before.as_deref().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+    battery::remember(&mut memory, &mut devices, now);
+    let after = serde_json::to_string(&memory)?;
+    if before.as_ref() != Some(&after) && !(before.is_none() && memory.is_empty()) {
+        state.db.set_setting(LAST_LEVELS, &after)?;
+    }
+    Ok(Batteries { read_ms: now, can_ask: cfg!(feature = "hid"), paused, open_rgb: companion::has(&apps, "openrgb"), devices })
+}
+
+/// Lists what an AULA F75 HE says about itself. Only on a click.
+#[cfg(feature = "hid")]
+#[tauri::command(async)]
+pub fn desk_probe(state: State<AppState>) -> Result<Vec<battery::Part>> {
+    state.require("deskctrl")?;
+    not_paused(&state)?;
+    Ok(battery::describe_aula())
+}
+
+/// Changes settings in the device itself. The page asks for a confirmation first; what the device, the table or the
+/// protocol rules out is refused here. Returns what the device says afterwards.
+#[cfg(feature = "hid")]
+#[tauri::command(async)]
+pub fn desk_apply(state: State<AppState>, model: String, changes: Vec<engine::Change>) -> Result<battery::Setup> {
+    state.require("deskctrl")?;
+    if !state.settings().deskctrl.ask_battery {
+        return Err(AppError::msg("Switch on the HID check in DeskCtrl first"));
+    }
+    not_paused(&state)?;
+    let found = battery::find().into_iter().find(|f| f.battery.model == model).ok_or(AppError::msg("That device is not connected"))?;
+    found.apply(&changes).map_err(|e| AppError::msg(e.to_string()))
+}
+
+#[cfg(not(feature = "hid"))]
+#[tauri::command]
+pub fn desk_probe() -> Result<()> {
+    Err(AppError::msg("This build cannot open USB devices"))
+}
+#[cfg(not(feature = "hid"))]
+#[tauri::command]
+pub fn desk_apply() -> Result<()> {
+    Err(AppError::msg("This build cannot open USB devices"))
+}
+
+/// Starts the maker's program. `id` is one of the table, so nothing else can be started.
+#[tauri::command(async)]
+pub fn desk_open_app(state: State<AppState>, id: String) -> Result<()> {
+    state.require("deskctrl")?;
+    companion::start(&id).map_err(AppError::msg)
+}
+
+fn may_use_openrgb(state: &AppState) -> Result<()> {
+    state.require("deskctrl")?;
+    if !state.settings().deskctrl.open_rgb {
+        return Err(AppError::msg("OpenRGB is switched off in Holistic"));
+    }
+    not_paused(state)
+}
+
+/// Devices whose lights OpenRGB controls.
+#[tauri::command(async)]
+pub fn desk_lights(state: State<AppState>) -> Result<Vec<openrgb::Light>> {
+    may_use_openrgb(&state)?;
+    openrgb::lights().map_err(AppError::msg)
+}
+
+/// Gives all of them one color.
+#[tauri::command(async)]
+pub fn desk_paint(state: State<AppState>, color: String) -> Result<usize> {
+    may_use_openrgb(&state)?;
+    openrgb::paint(&color).map_err(AppError::msg)
 }
 
 #[tauri::command(async)]

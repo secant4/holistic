@@ -1,0 +1,13 @@
+[
+  {"id":"synapse","name":"Razer Synapse","match":["razer synapse"],"exe":["RazerAppEngine.exe","Razer Synapse 3.exe","Razer Synapse.exe"],"running":["Razer Synapse Service.exe"],"vids":["1532"],"names":[]},
+  {"id":"ghub","name":"Logitech G HUB","match":["logitech g hub"],"exe":["lghub.exe"],"running":["lghub_agent.exe"],"vids":["046D"],"names":[]},
+  {"id":"wootility","name":"Wootility","match":["wootility"],"exe":["Wootility.exe","wootility-lekker.exe"],"running":[],"vids":["31E3","03EB"],"names":[]},
+  {"id":"aula","name":"AULA software","match":["aula"],"exe":["OemDrv.exe"],"running":[],"vids":["38A6"],"names":["aula"]},
+  {"id":"steelseries","name":"SteelSeries GG","match":["steelseries gg","steelseries engine"],"exe":["SteelSeriesGG.exe","SteelSeriesEngine.exe"],"running":[],"vids":["1038"],"names":[]},
+  {"id":"icue","name":"Corsair iCUE","match":["corsair icue","icue"],"exe":["iCUE.exe"],"running":[],"vids":["1B1C"],"names":[]},
+  {"id":"cam","name":"NZXT CAM","match":["nzxt cam"],"exe":["NZXT CAM.exe"],"running":[],"vids":["1E71"],"names":[]},
+  {"id":"glorious","name":"Glorious Core","match":["glorious core"],"exe":["Glorious Core.exe","GloriousCore.exe"],"running":[],"vids":["342D"],"names":["glorious"]},
+  {"id":"ngenuity","name":"HyperX NGENUITY","match":["ngenuity"],"exe":["NGENUITY2.exe","NGENUITY.exe"],"running":[],"vids":["0951"],"names":["hyperx"]},
+  {"id":"xpanel","name":"Finalmouse XPANEL","match":["xpanel","finalmouse"],"exe":["XPANEL.exe"],"running":[],"vids":["361D"],"names":["finalmouse"]},
+  {"id":"openrgb","name":"OpenRGB","match":["openrgb"],"exe":["OpenRGB.exe"],"running":[],"vids":[],"names":[]}
+]

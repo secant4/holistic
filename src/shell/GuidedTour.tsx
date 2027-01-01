@@ -76,7 +76,7 @@ function DiscordPractice({ onDone }: { onDone: () => void }) {
   );
 }
 
-const Badges = () => <div className="flex flex-wrap gap-2"><GlassBadge tone="good">Battery Telemetry</GlassBadge><GlassBadge tone="warn">Not exposed by Windows</GlassBadge></div>;
+const Badges = () => <div className="flex flex-wrap gap-2"><GlassBadge tone="good">Direct HID (No OEM App)</GlassBadge><GlassBadge tone="good">Windows/BLE</GlassBadge><GlassBadge tone="warn">Not exposed by Windows</GlassBadge></div>;
 
 /** Walks through the real pages. Only loaded while it runs. */
 export function Tour() {

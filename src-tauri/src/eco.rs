@@ -18,6 +18,8 @@ pub struct Policy {
     pub telemetry_seconds: Option<u32>,
     /// None = DeskCtrl is not on screen, so nobody needs to know which program is in front.
     pub foreground_poll_seconds: Option<u32>,
+    /// DeskCtrl may ask a device itself for its battery, if the user switched that on.
+    pub device_checks: bool,
     pub animations: bool,
     pub blur: bool,
 }
@@ -47,6 +49,7 @@ pub fn policy(s: &Settings, hidden: bool, view: &str) -> Policy {
             _ => Some(s.resources.sample_seconds.max(5)),
         },
         foreground_poll_seconds: shows("deskctrl").then_some(if eco { 5 } else { 2 }),
+        device_checks: !eco,
         animations: !eco,
         blur: !eco && s.general.transparency && s.appearance.glassy(),
     }
@@ -68,7 +71,7 @@ mod tests {
         let p = policy(&settings(false), false, "froobies");
         assert_eq!(p.froobies_poll_minutes, Some(15));
         assert_eq!(p.export_workers, 3);
-        assert!(p.background_watchers && p.animations && p.blur);
+        assert!(p.background_watchers && p.animations && p.blur && p.device_checks);
     }
 
     #[test]
@@ -77,7 +80,7 @@ mod tests {
         assert_eq!(p.froobies_poll_minutes, Some(60));
         assert_eq!(p.export_workers, 1);
         assert_eq!(p.telemetry_seconds, Some(10));
-        assert!(!p.background_watchers && !p.animations && !p.blur);
+        assert!(!p.background_watchers && !p.animations && !p.blur && !p.device_checks);
         assert!(!policy(&settings(true), false, "snapback").thumbnails);
     }
 

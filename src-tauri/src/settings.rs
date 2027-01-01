@@ -117,8 +117,10 @@ pub struct Froobies {
 pub struct Deskctrl {
     /// Runtime opt-in; also needs a build with the `hid` feature.
     pub hid_enabled: bool,
-    /// Look for a battery level on the device itself when Windows has none. Read-only, and needs the same feature.
+    /// Ask devices themselves for their battery and settings. Needs the same feature.
     pub ask_battery: bool,
+    /// Set colors through an OpenRGB server on this PC.
+    pub open_rgb: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

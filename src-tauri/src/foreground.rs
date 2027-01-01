@@ -1,13 +1,15 @@
-//! Which program is in front. Only asks Windows for its path, title and size: no hooks, and nothing is read from or
+//! Which program is in front, and which have a window. Only asks Windows for its path, title and size: no hooks, and nothing is read from or
 //! written to the program itself.
 use std::path::PathBuf;
 use windows::{
-    core::PWSTR,
+    core::{BOOL, PWSTR},
     Win32::{
-        Foundation::{CloseHandle, HWND, RECT},
+        Foundation::{CloseHandle, HWND, LPARAM, RECT},
         Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST},
         System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION},
-        UI::WindowsAndMessaging::{GetForegroundWindow, GetShellWindow, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId},
+        UI::WindowsAndMessaging::{
+            EnumWindows, GetForegroundWindow, GetShellWindow, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible,
+        },
     },
 };
 
@@ -20,8 +22,30 @@ pub struct Front {
 
 /// The window in front, unless that is Holistic itself.
 pub fn front() -> Option<Front> {
+    program(unsafe { GetForegroundWindow() })
+}
+
+/// Every program with a window, minimized or not, except Holistic. One entry per program.
+pub fn open_programs() -> Vec<Front> {
+    unsafe extern "system" fn note(window: HWND, out: LPARAM) -> BOOL {
+        if IsWindowVisible(window).as_bool() {
+            (*(out.0 as *mut Vec<HWND>)).push(window);
+        }
+        true.into()
+    }
+    let mut windows: Vec<HWND> = vec![];
+    let _ = unsafe { EnumWindows(Some(note), LPARAM(&mut windows as *mut _ as isize)) };
+    let mut out: Vec<Front> = vec![];
+    for p in windows.into_iter().filter_map(program).filter(|p| !p.title.trim().is_empty()) {
+        if !out.iter().any(|o| o.exe == p.exe) {
+            out.push(p);
+        }
+    }
+    out
+}
+
+fn program(window: HWND) -> Option<Front> {
     unsafe {
-        let window = GetForegroundWindow();
         let mut pid = 0;
         GetWindowThreadProcessId(window, Some(&mut pid));
         if pid == 0 || pid == std::process::id() {

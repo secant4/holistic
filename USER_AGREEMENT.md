@@ -31,8 +31,10 @@ update of Windows or a driver, and nobody promises support or fixes. Keep a back
 
 ## 3. Hardware, games and anti-cheat
 
-- **DeskCtrl only reads.** It installs no kernel driver, sets no keyboard or mouse hooks, injects no input and writes nothing to your
-  devices. Profiles are notes and targets; you change the device itself in its maker's software.
+- **DeskCtrl** installs no kernel driver, sets no keyboard or mouse hooks and injects no input. If you allow it, it asks supported mice and
+  keyboards for their battery level and settings. It changes a setting on a device only after you confirmed that exact change.
+- Support for most models was written from public protocol descriptions and not tried on a real device. **Changing a device is at your own
+  risk.** The maker's software can set it again.
 - Games are recorded from the screen. Holistic loads nothing into a game and does not read a game's memory.
 - No one can promise how an anti-cheat system will judge a program. **You are responsible** for following the terms of service and
   anti-cheat rules of the games and platforms you use, including their rules on recording, overlays and peripherals. If you are not sure,

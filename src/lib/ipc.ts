@@ -37,7 +37,7 @@ export interface Settings {
     pollMinutes: number; ecoPollMinutes: number; onlyWhenOpen: boolean;
     gamerpower: boolean; epic: boolean; cheapshark: boolean;
   };
-  deskctrl: { hidEnabled: boolean; askBattery: boolean };
+  deskctrl: { hidEnabled: boolean; askBattery: boolean; openRgb: boolean };
   resources: { sampleSeconds: number; maxExportWorkers: number };
   /** An empty accent means the theme's own. */
   appearance: { theme: Theme; accent: string; layout: Layout; railPlacement: RailPlacement; dockPlacement: DockPlacement; intro: boolean; glassOpacity: number };
@@ -56,6 +56,8 @@ export interface Policy {
   telemetrySeconds: number | null;
   /** null = DeskCtrl is not on screen. */
   foregroundPollSeconds: number | null;
+  /** DeskCtrl may ask a device itself for its battery, if that is switched on. */
+  deviceChecks: boolean;
   animations: boolean;
   blur: boolean;
 }
@@ -104,19 +106,59 @@ export interface ProjectSummary { id: string; name: string; updatedMs: number }
 
 export interface Device {
   id: string; name: string; kind: "virtual" | "mouse" | "keyboard" | "combo";
-  support: "softwareManaged" | "readOnly" | "unsupported";
+  support: "softwareManaged" | Support;
   /** USB details; null for the software layer. */
   usb: { vid: number; pid: number; manufacturer: string } | null;
 }
 export interface Devices { hidCompiled: boolean; hidEnabled: boolean; devices: Device[] }
 
+/** Verified: all it offers was tried out on a real one. Partial: some of it was not. */
+export type Support = "verified" | "partial" | "readOnly" | "unsupported";
+export type DeskAccess = "none" | "read" | "write";
+/** What a device is set to, and what it can be set to. Null = it does not say. Profiles are counted from 0. */
+export interface Setup {
+  can: Record<"battery" | "dpi" | "polling" | "sleep" | "profile", DeskAccess>;
+  dpi: number | null; dpiSteps: { min: number; max: number; step: number }[];
+  pollingHz: number | null; pollingOptions: number[];
+  sleepSeconds: number | null; sleepRange: [number, number] | null;
+  profile: number | null; profiles: number;
+  /** What keeps the device from being changed, or empty. */
+  note: string;
+}
+export interface DeskChange { what: "dpi" | "polling" | "sleep" | "profile"; value: number }
+/** Only `windows` never asks a device. `manual` also looks for the makers' programs again. */
+export type Look = "windows" | "open" | "manual" | "retry";
+/** A part of a keyboard as it describes itself. Without `sizes` it carries input and was not opened. */
+export interface DeskPart {
+  name: string; usagePage: number; usage: number;
+  sizes: {
+    input: number; output: number; feature: number; battery: boolean;
+    private: { bytes: number; answer: "refused" | "empty" | "unknown" } | null;
+    content: string;
+  } | null;
+}
+export interface Light { name: string; leds: number; model: string }
+
 /** A level of null means nobody shares it. `charging` is null where it is not reported. `model` is like "1532:00C1". */
 export interface Battery {
   name: string; model: string; kind: "mouse" | "keyboard"; connection: "bluetooth" | "usb"; percent: number | null; charging: boolean | null;
-  /** What came of asking the device itself. Skipped: not wanted, or Windows had the level. */
-  check: "skipped" | "absent" | "silent" | "read";
+  /** What came of asking the device itself. Skipped: not wanted, or Windows had the level. Locked: only a report in its maker's format. */
+  check: "skipped" | "absent" | "silent" | "asleep" | "inUse" | "locked" | "read";
+  /** More on `check`. This and the next two can be empty. */
+  detail: string; link: string; note: string;
+  support: Support;
+  /** Holistic knows its protocol. */
+  talks: boolean;
+  /** Its parts can be listed. */
+  probe: boolean;
+  setup: Setup | null;
+  /** Its maker's program, if this PC has it. */
+  app: { id: string; name: string; running: boolean } | null;
+  /** The level from an earlier look, if there is none now. */
+  last: { percent: number; ms: number } | null;
 }
-export interface Batteries { readMs: number; canAsk: boolean; devices: Battery[] }
+/** `paused` is why devices were left alone though that was wanted: "in Eco Mode", "while … is running". `openRgb`: it is installed. */
+export interface Batteries { readMs: number; canAsk: boolean; openRgb: boolean; paused: string | null; devices: Battery[] }
 
 export interface Deal {
   key: string; status: "new" | "claimed" | "dismissed"; firstSeenMs: number; title: string; store: string;
@@ -224,7 +266,14 @@ export const api = {
     saveFilters: (filters: SmartFilter[]) => invoke<void>("snapback_save_filters", { filters }),
   },
   desk: {
-    battery: () => invoke<Batteries>("desk_battery"),
+    battery: (look: Look) => invoke<Batteries>("desk_battery", { look }),
+    probe: () => invoke<DeskPart[]>("desk_probe"),
+    /** Changes the device itself. Only after the user confirmed exactly these changes. */
+    apply: (model: string, changes: DeskChange[]) => invoke<Setup>("desk_apply", { model, changes }),
+    openApp: (id: string) => invoke<void>("desk_open_app", { id }),
+    lights: () => invoke<Light[]>("desk_lights"),
+    /** `#rrggbb`. Returns how many devices got it. */
+    paint: (color: string) => invoke<number>("desk_paint", { color }),
     devices: () => invoke<Devices>("desk_devices"),
     profiles: () => invoke<Profile[]>("desk_profiles"),
     active: () => invoke<string | null>("desk_active"),
