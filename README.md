@@ -1,31 +1,101 @@
 # Holistic
 
-A lightweight Windows 11 desktop suite for your clips, your gear and free games.
+**Your clips, your gear and free games, in one light Windows 11 app.**
 
-![The start screen](docs/home.png)
+Something great just happened in your game? Press a hotkey and the last 30 seconds are saved. Holistic files the clip under the right
+game, lets you cut it, and puts a version that fits Discord on your clipboard.
 
-- **Capture**: record your screen, or keep the last seconds ready and save them with a hotkey.
-- **Snapback**: your clip library, sorted by game, with desktop and browser recordings kept apart.
-- **Editor**: cut, arrange and export. The Discord presets fit the upload limit and go straight to your clipboard.
-- **DeskCtrl**: mouse and keyboard battery where Windows knows it, and a profile of notes for each game.
-- **Froobies**: free games and good deals from GamerPower, Epic Games and CheapShark.
+**[Download](../../releases/latest)** · **[Tutorials](docs/guide.md)** · **[User Agreement](USER_AGREEMENT.md)**
 
-Eight themes, a movable dock or rail, and an Eco Mode for when your game needs everything. In the tray, with nothing running,
-it uses about 5 MB of memory. Your clips, projects and profiles stay on your PC. There is no account, and Holistic sends no telemetry
-([what does go online](USER_AGREEMENT.md#2-local-first-and-your-privacy)).
+![The start screen of Holistic, with a tile for each part](docs/images/home.webp)
+
+- **Light.** In the tray, with nothing running, it uses about 5 MB of memory. Parts you don't need can be switched off.
+- **Local.** Your clips, projects and profiles stay on your PC. No account, and Holistic sends no telemetry
+  ([what does go online](USER_AGREEMENT.md#2-local-first-and-your-privacy)).
+- **Free and open.** MIT licensed, made by [secant4](https://github.com/secant4).
+
+## What it does
+
+### Capture: save what just happened
+
+![The Capture page with the replay buffer switched on](docs/images/capture.webp)
+
+- The **replay buffer** keeps the last 15 seconds to 5 minutes in memory. Nothing is written to disk until you press **Ctrl+Alt+F10**.
+- **Ctrl+Alt+F9** records for as long as you like, at up to 120 frames per second.
+- Desktop sound and microphone get their own tracks.
+- It carries on in the tray, so you can close the window while you play. A chime and a small banner tell you that a clip was saved.
+
+### Snapback: find it again
+
+![The clip library, with each game in its own color](docs/images/snapback.webp)
+
+- Clips are sorted by game, and recordings of your desktop and browser are kept apart.
+- Search by name, game, tag or note. Rate clips, mark favorites, and save your filters.
+- Trim a clip right there, without a loss in quality.
+- Add folders you already have. Your files stay where they are.
+
+### Editor: cut it and share it
+
+![The Editor with five clips on the timeline](docs/images/editor.webp)
+
+- Two video tracks and three audio tracks, for the game, your voice and music.
+- Split, trim, snap and undo with the mouse or the keyboard.
+- The **Discord** presets lower the resolution until the file fits 10 or 25 MB, then put it on your clipboard. Press Ctrl+V in a channel.
+
+### DeskCtrl: a profile for each game
+
+![DeskCtrl with battery levels and a profile](docs/images/deskctrl.webp)
+
+- See the battery of your mouse and keyboard, if Windows knows it.
+- Note DPI, polling rate and key layout for each game. The right profile comes up when the game is in front.
+- It only reads. It never changes your devices, remaps keys or sends input to a game.
+
+### Froobies: free games in time
+
+![Froobies with a page of free games](docs/images/froobies.webp)
+
+- Free games and good deals from GamerPower, Epic Games and CheapShark on one page, with the time left.
+- Mark what you have claimed, hide the rest.
+
+### Make it yours
+
+![The eight themes of Holistic](docs/images/themes.webp)
+
+- Eight themes, any accent color, and a slider for how much of your desktop shines through the glass.
+- Navigation as a floating dock, as a rail on any side, or out of the way.
+- **Eco Mode** turns off blur, animation and most background work with one switch. Your replay buffer keeps running.
+
+*The pictures show made-up games, clips, devices and offers.*
+
+## Your first clip in five minutes
+
+1. [Install Holistic](#install) and open it. **Take the tour** on the start screen shows you around in about a minute.
+2. Open **Capture**. If FFmpeg is missing, click **Install FFmpeg** and follow the window that opens.
+3. Switch on **Replay buffer**.
+4. Play. When something good happens, press **Ctrl+Alt+F10**.
+5. Open **Snapback**. Your clip is at the top.
+
+## Tutorials
+
+| I want to… | |
+| --- | --- |
+| set up Holistic | [First start](docs/guide.md#1-first-start) |
+| save the last 30 seconds of a game | [Replay buffer](docs/guide.md#2-save-the-last-30-seconds) |
+| record a whole session | [Recording](docs/guide.md#3-record-your-screen) |
+| sort and find my clips | [Snapback](docs/guide.md#4-sort-and-find-your-clips) |
+| shorten a clip quickly | [Quick trim](docs/guide.md#5-shorten-a-clip) |
+| make a video and post it in Discord | [Editor](docs/guide.md#6-make-a-video-and-post-it-in-discord) |
+| keep mouse settings for each game | [DeskCtrl](docs/guide.md#7-a-profile-for-each-game) |
+| get free games | [Froobies](docs/guide.md#8-never-miss-a-free-game) |
+| change the look | [Themes and layouts](docs/guide.md#9-make-it-yours) |
+| fix a problem | [When something doesn't work](docs/guide.md#10-when-something-doesnt-work) |
 
 ## Install
 
 1. Download `Holistic_<version>_x64-setup.exe` and `SHA256SUMS.txt` from the [latest release](../../releases/latest).
 2. Check the download, as shown below. This is optional, but quick.
 3. Run the installer. It needs no admin rights and adds Holistic to the Start menu.
-4. For recording and exporting, install FFmpeg once, in a terminal:
-
-   ```
-   winget install Gyan.FFmpeg
-   ```
-
-   Or let Holistic do it: open **Capture** and follow the check there.
+4. For recording and exporting, Holistic uses FFmpeg. **Capture** installs it for you, or run `winget install Gyan.FFmpeg` in a terminal.
 
 ### Check the download
 
@@ -46,8 +116,6 @@ anyway**.
 
 If your antivirus itself reports a threat, do not run the file, and do not switch the antivirus off. Open an issue here instead.
 
-[What Holistic does and does not do on your PC](docs/defender-safety.md)
-
 ## Requirements
 
 - Windows 11, 64-bit
@@ -58,50 +126,25 @@ If your antivirus itself reports a threat, do not run the file, and do not switc
 
 To remove Holistic, use **Settings > Apps** in Windows. Your clips stay where they are.
 
-## Good to know
+## Questions
 
-- Closing the window keeps Holistic in the tray. Quit from the tray icon, or change this in **Settings > General**.
-- Settings and the clip list are in `%APPDATA%\Holistic`, recordings in `Videos\Holistic` until you choose another folder.
-- **Take the tour** on the start screen shows the rest in about a minute.
+**Can I use it with games that have anti-cheat?** Holistic records the screen. It loads nothing into a game, reads no game memory and
+installs no driver ([details](docs/defender-safety.md)). No one can promise how an anti-cheat system judges a program, so check the rules
+of your game.
+
+**Where are my files?** Recordings, clips and exports are in `Videos\Holistic` until you choose other folders in **Settings > Storage**.
+Settings and the clip list are in `%APPDATA%\Holistic`.
+
+**Something is broken, or I have an idea.** Open an [issue](../../issues). **Settings > Diagnostics** shows the versions that help to
+find a problem. Remove personal folder names before you post them.
 
 ## License and terms
+
+Copyright © 2027 [secant4](https://github.com/secant4), the author of Holistic.
 
 - [MIT License](LICENSE): use, change and share it freely.
 - [User Agreement](USER_AGREEMENT.md): what to expect, privacy, and games with anti-cheat, in plain English.
 
 Holistic is an independent project and not affiliated with any company it mentions.
 
-## Build it yourself
-
-You need Node 22 or newer, Rust with the MSVC toolchain, and the Visual Studio 2022 Build Tools.
-
-```
-npm install
-npm run app:dev      # development, with hot reload
-npm run app:build    # release build and installer
-```
-
-The installer ends up in `src-tauri\target\release\bundle\nsis`. `npm run tauri build` works as well, but leaves the folder names of
-your PC in the program.
-
-Tests:
-
-```
-npm test
-npm run typecheck
-cd src-tauri
-cargo test
-cargo clippy --all-targets
-```
-
-To try a build without touching your real library, set `HOLISTIC_DATA_DIR` to an empty folder first.
-
-| Path | Contents |
-| --- | --- |
-| `src/shell` | Window buttons, top bar, rail, dock, intro, guided tour |
-| `src/modules/*` | One view per module, loaded when it is opened |
-| `src/components/glass` | Shared controls; the glass surfaces are in `src/index.css` |
-| `src/lib/ipc.ts` | Every command and event, typed |
-| `src-tauri/src/modules/*` | The backend of each module |
-| `src-tauri/src/eco.rs` | What may run in the background, and what Eco Mode limits |
-| `docs/stack-decisions.md` | Choices, native dependencies, known limits |
+Want to build it yourself? See [Building Holistic](docs/building.md).

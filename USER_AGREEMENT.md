@@ -3,7 +3,7 @@
 > **This is a plain-English community draft, not formal legal advice.** No lawyer has written or checked it. It explains what to expect
 > from Holistic. The [MIT License](LICENSE) is what gives you your rights to the software; if the two ever disagree, the license counts.
 
-*Applies to Holistic 0.1.0 and later. Last changed: January 2027.*
+*Applies to Holistic 0.1.0 and later. Author and copyright holder: secant4. Last changed: January 2027.*
 
 By using Holistic, you accept the points below. If you do not agree with them, please do not use it.
 
@@ -48,7 +48,7 @@ them and are used only to say what Holistic works with.
 
 ## 5. Limitation of liability
 
-As far as the law allows, the author is not liable for lost data, problems with hardware, actions taken against a game or platform account,
+As far as the law allows, the author, secant4, is not liable for lost data, problems with hardware, actions taken against a game or platform account,
 or any other damage that comes from using, changing or not being able to use this software.
 
 ## 6. Changes
