@@ -5,6 +5,7 @@ import { bytes, clock } from "../lib/format";
 import type { RailPlacement, ViewId } from "../lib/ipc";
 import { navOf } from "../lib/look";
 import { useApp, usePick } from "../lib/store";
+import { useVersion } from "../lib/version";
 import { available, VIEWS } from "./modules";
 import { WindowButtons } from "./WindowButtons";
 
@@ -166,10 +167,12 @@ function WorkState() {
   return <span className="flex items-center justify-end gap-4">{parts}</span>;
 }
 
-/** What Holistic is doing. A dock at the bottom shares the row, so it never covers the page. Focus leaves it out. */
+/** Which Holistic this is, and what it is doing. A dock at the bottom shares the row, so it never covers the page. Focus only has the version. */
 export function StatusBar() {
   const nav = useApp((s) => navOf(s.settings!.appearance));
-  if (nav === "none") return null;
-  if (nav !== "dock-bottom") return <footer className="flex h-7 shrink-0 items-center justify-between px-4 text-[12px] text-dim"><CaptureState /><WorkState /></footer>;
-  return <footer className="grid h-[72px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 pb-2 text-[12px] text-dim"><CaptureState /><Dock /><WorkState /></footer>;
+  const version = <span className="shrink-0 text-[11px] text-faint tabular-nums">v{useVersion()}</span>;
+  if (nav === "none") return <footer className="flex h-6 shrink-0 items-center px-4">{version}</footer>;
+  const left = <span className="flex min-w-0 items-center gap-3">{version}<CaptureState /></span>;
+  if (nav !== "dock-bottom") return <footer className="flex h-7 shrink-0 items-center justify-between gap-4 px-4 text-[12px] text-dim">{left}<WorkState /></footer>;
+  return <footer className="grid h-[72px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 pb-2 text-[12px] text-dim">{left}<Dock /><WorkState /></footer>;
 }
