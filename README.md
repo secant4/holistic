@@ -145,6 +145,9 @@ of your game.
 **Where are my files?** Recordings, clips and exports are in `Videos\Holistic` until you choose other folders in **Settings > Storage**.
 Settings and the clip list are in `%APPDATA%\Holistic`.
 
+**It crashes, or my PC does.** Open Holistic again. It tells you what went down and why, as far as Windows knows, and **Report on GitHub**
+fills in a report for you ([more](docs/guide.md#when-something-crashes)).
+
 **Something is broken, or I have an idea.** Click **Settings > General > Report an Issue**. It opens a filled-in form on GitHub that you can
 check before you send it. You can also open an [issue](../../issues/new/choose) yourself.
 

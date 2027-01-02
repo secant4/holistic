@@ -8,6 +8,7 @@ import { attempt, useApp, usePick } from "../../lib/store";
 import { VIEWS } from "../../shell/modules";
 import { find, panels, TABS, type Entry, type Tab } from "./entries";
 import { TRANSLUCENT } from "../../lib/look";
+import { Crashes } from "./Crashes";
 import { AccentPicker, GlassOpacity, LayoutPicker, ThemePicker } from "./Look";
 import { Updates } from "./Updates";
 import { Budgets, copyReport, EcoTable, GRABS, Usage } from "./Resources";
@@ -201,6 +202,10 @@ const ITEMS: Item[] = [
   { ...toggle({ id: "only-open", tab: "Resources", group: "Limits", label: "Check offers only while Froobies is open", keywords: "background poll" }, (s) => s.froobies.onlyWhenOpen, (s, v) => void (s.froobies.onlyWhenOpen = v)), wide: true },
   { id: "usage", tab: "Resources", group: "Everything", label: "Usage by module", keywords: "cpu ram memory workers cache queue telemetry webview", render: () => <Usage /> },
 
+  {
+    id: "crashes", tab: "Diagnostics", group: "Crashes", label: "Crashes", hint: "Crashes of Holistic, and crashes of the PC and its graphics driver in the last 30 days.",
+    keywords: "crash blue screen bsod freeze restart power driver timeout tdr why reason report github norton antivirus", render: () => <Crashes />,
+  },
   {
     id: "diagnostics", tab: "Diagnostics", group: "Diagnostics", label: "Versions and folders", keywords: "about version data cache ffmpeg ffprobe report hid",
     render: ({ diag, load }) => {

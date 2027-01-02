@@ -9,6 +9,7 @@ mod ring;
 mod sources;
 
 use crate::{
+    crash,
     error::{AppError, Result},
     ffmpeg, foreground,
     modules::snapback::origin::{Origin, Watch},
@@ -280,6 +281,12 @@ pub fn arm_on_start(app: &AppHandle, signing_in: bool) {
     }
     let app = app.clone();
     std::thread::spawn(move || {
+        if crash::hold_capture(&app) {
+            if signing_in {
+                tray::show(&app); // the page tells why, and that the buffer is off
+            }
+            return;
+        }
         let state = app.state::<AppState>();
         let mut problem = None;
         for (i, seconds) in ARM_AFTER.into_iter().enumerate() {

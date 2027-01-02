@@ -1,10 +1,10 @@
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { Copy, ExternalLink } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cx, Field, GlassButton, GlassModal, GlassToggle, Segmented } from "../../components/glass";
 import { api } from "../../lib/ipc";
-import { asText, diagnostics, issueLink, type Facts, type Report } from "../../lib/report";
-import { useApp, usePick } from "../../lib/store";
+import { openReport } from "../../lib/openReport";
+import { asText, diagnostics, type Facts, type Report } from "../../lib/report";
+import { usePick } from "../../lib/store";
 import { useVersion } from "../../lib/version";
 import { encoderFact } from "../capture/encoders";
 import { badges } from "../deskctrl/battery";
@@ -37,15 +37,8 @@ export function ReportIssue({ onClose }: { onClose: () => void }) {
   const about = useMemo(() => diagnostics(facts), [facts]);
   const report: Report = { kind, title, text, diagnostics: include ? about : "" };
   const open = async () => {
-    const { url, whole } = issueLink(report);
-    const copied = whole || (await navigator.clipboard.writeText(asText(report)).then(() => true, () => false));
-    try {
-      await openUrl(url);
-    } catch {
-      return setSaid("The browser could not be opened. Copy the text and go to github.com/secant4/holistic/issues.");
-    }
-    if (!whole) return setSaid(`Your text is too long for a link, so it is cut off in the form.${copied ? " All of it is on your clipboard: paste it over the short one." : ""}`);
-    useApp.getState().toast("Opened in your browser. Nothing is sent until you submit it there.");
+    const problem = await openReport(report);
+    if (problem) return setSaid(problem);
     onClose();
   };
   const copy = () => navigator.clipboard.writeText(asText({ ...report, diagnostics: about })).then(() => setSaid(text.trim() ? "Copied your text and the diagnostics." : "Copied the diagnostics."), () => setSaid("The clipboard is not available."));

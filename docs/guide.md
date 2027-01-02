@@ -216,6 +216,27 @@ affected. It is a good choice for older PCs, and for laptops on battery.
 | **Windows warns about the installer** | See [the explanation in the README](../README.md#windows-says-windows-protected-your-pc). |
 | **An update does not install** | Finish a running recording or export first. Otherwise download the installer from the [latest release](../../../releases/latest) and run it; your clips and settings stay. |
 
+### When something crashes
+
+Open Holistic again. If it, the graphics driver or the whole PC went down during the last run, a window tells you what happened, why as far as
+Windows knows, what Holistic was doing, and what you can try. **Report on GitHub** opens a filled-in form in your browser: check it and click
+**Create** there. You need a GitHub account, and reports are public.
+
+**Settings > Diagnostics > Crashes** lists the crashes of the last 30 days, also those from before you had this version. Click **Why?** next to
+one.
+
+- After a crash of the PC during a capture, the replay buffer stays off for one start, so that the PC does not crash again right away. Switch
+  it on in Capture.
+- A blue screen names a cause. If the PC just turned off or froze, Windows had no time to write one down. Holistic says so and does not guess.
+- To find out whether the graphics card's video encoder is to blame, choose **x264 (CPU)** as the **Encoder** in Capture for a while.
+- "Ended from outside" means that another program closed Holistic. If you use an antivirus such as Norton, look for `Holistic.exe` and
+  `ffmpeg.exe` in its history.
+
+The report has the versions of Holistic, Windows and the graphics driver, the processor, graphics card and memory size, the names of your
+antivirus and VPN adapter, and the last things Holistic did. You see all of it first. Folders, file names, games and your name are not in there.
+
+### Report something else
+
 Still stuck? Click **Settings > General > Report an Issue**, choose **Bug Report** or **Feature Request** and describe it in a few words.
 **Open on GitHub** opens a filled-in form in your browser. You need a GitHub account, and issues are public, so read it through before you
 submit it.

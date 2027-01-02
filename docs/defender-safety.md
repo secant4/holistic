@@ -48,7 +48,9 @@ would need it.
 - **Updates**: when it starts, Holistic asks GitHub once whether there is a new version, unless Eco Mode is on or the switch in
   **Settings > General** is off. An update is downloaded from Holistic's releases, checked against the key built into the program, and started
   as a normal installer with your rights. Without the right signature it is thrown away.
-- **Report an Issue** opens a link to GitHub in your browser. Holistic itself sends nothing.
+- **Report an Issue** and **Report on GitHub** open a link to GitHub in your browser. Holistic itself sends nothing.
+- **Windows' event log** (System and Application) is read after a run that crashed or captured something, and when you open
+  **Settings > Diagnostics**. The names of the processor, graphics card, antivirus and VPN adapter come from the registry. Nothing is changed.
 - **Network**: Froobies asks GamerPower, Epic Games and CheapShark for offers and loads the pictures. Nothing about you is sent, though like
   any website they see your IP address. WebView2, which draws the window, sends Microsoft diagnostic data of its own.
 

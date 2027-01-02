@@ -129,6 +129,21 @@ starts. The installer keeps the folder Holistic is in and opens it again. The pl
 **Problem reports.** `src/lib/report.ts` builds a link to a GitHub form and is the only place that decides what is in it. Links stay below
 2000 characters, which Windows passes on reliably. Labels are in the forms: in a link they show an error page to everyone without write access.
 
+**Crash reports.** `src-tauri/src/crash` answers two questions after the fact: what went down, and why.
+
+- `journal.rs` writes `session.log`: one line before each step that could go wrong (testing an encoder, starting a capture, asking a device),
+  flushed to the disk, because after a blue screen nothing else is left. An idle Holistic writes nothing. No paths, names or titles go in.
+- At the next start `judge` compares it with Windows' event log: Kernel-Power 41 (stop code), EventLog 6008 (last sign of life), Display 4101
+  and `LiveKernelEvent` (driver resets), WHEA (hardware), Application Error 1000, and Kernel-General 13 or Winlogon 7002 for an ordinary end.
+  The log is only read if the last run did not end well or captured something, and when Settings lists the crashes (about half a second).
+- Event ids are not unique, so each is matched with its provider. Windows repeats a `LiveKernelEvent` for weeks (576 times for one on the
+  test PC), so the time comes from the name of its dump.
+- `src/lib/crash.ts` has all the wording and decides what a report contains. It names a cause only where Windows does.
+- After a crash of the PC or the driver during a capture, `arm_on_start` skips one start. Otherwise a PC that crashes from capturing would do
+  so at each sign-in, before anybody could read why.
+- Reports are links, as for other problems. Sending them without a click would need a GitHub token inside a public program.
+- If WebView2 itself fails, `webview.rs` notes it and builds the window again, at most once a minute.
+
 **Telemetry.** Modules share a process, so CPU and memory per module cover only their FFmpeg children. The Snapback budget is the
 core process plus the capture's FFmpeg. Memory is the private working set, as in Task Manager: the plain working set counts
 shared system pages once per process. Nothing is sampled while the window is gone.
@@ -184,4 +199,6 @@ the PC, keyboards included, to build its list. Table, registry and devices are r
 - **DeskCtrl does not remap keys.** Remapping needs a low-level keyboard hook, which
   anti-cheat software can object to, so that should be a deliberate decision.
 - **The editor preview plays one audio stream.** The export mixes every track.
+- **Crash reports know what Windows writes down, no more.** The driver behind a blue screen is only in the memory dump, which needs admin rights
+  and a debugger. A diary without a last line can also mean that Holistic was ended long before the PC went down.
 - **Nothing is code-signed.** See `defender-safety.md`.

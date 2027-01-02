@@ -9,6 +9,7 @@ use super::{
     sources,
 };
 use crate::{
+    crash::journal,
     error::{AppError, Result},
     ffmpeg::{encoder_args, last_line, resolve_encoder, Grab, Probe, written_seconds, Rate},
     process::{self, Tracked},
@@ -24,6 +25,10 @@ use std::{
 };
 
 type SharedRing = Arc<Mutex<Ring>>;
+
+/// How the crash diary calls them.
+const RECORDING: &str = "Recording";
+const REPLAY: &str = "Replay buffer";
 
 struct Session {
     child: Tracked,
@@ -92,6 +97,12 @@ impl Session {
 
     fn error(&self) -> String {
         last_line(&self.stderr.lock().unwrap())
+    }
+
+    /// A code like 0xc0000005 means that FFmpeg, or a driver inside it, crashed.
+    fn note_end(&mut self) {
+        let code = self.child.0.try_wait().ok().flatten().and_then(|s| s.code()).unwrap_or_default();
+        journal::note("FFmpeg ended by itself", &format!("code {code:#x}, {}", journal::scrub(&self.error())));
     }
 
     /// `q` lets FFmpeg finish the file; killing it is the last resort.
@@ -238,6 +249,7 @@ impl FfmpegBackend {
     /// Start on the best route that works. Another program may hold the one AMD capture, or a driver may refuse.
     fn launch(&self, cfg: &Capture, encoder: &str, rate: Rate, pointer: bool, output: &[String], buffer: bool) -> Result<(Session, Grab, SharedRing, Vec<&'static str>)> {
         let mut failure = AppError::msg("Nothing can capture this source");
+        let what = if buffer { REPLAY } else { RECORDING };
         for grab in routes(cfg, encoder, &self.probe, pointer) {
             let audio = open_audio(cfg)?;
             let inputs: Vec<_> = audio.iter().map(|f| (f.title, f.pipe.as_str())).collect();
@@ -246,9 +258,14 @@ impl FfmpegBackend {
             let tracks = audio.iter().map(|f| f.title).collect();
             let window = Duration::from_secs(cfg.replay_seconds as u64);
             let ring = Arc::new(Mutex::new(Ring::new(window, cfg.replay_memory_mb as usize * 1_000_000)));
+            let height = if cfg.height == 0 { "full size".to_string() } else { format!("{}p", cfg.height) };
+            journal::on(what, &format!("{encoder}, {grab:?}, {height}, {} fps, {} kbps", cfg.fps, rate.kbps));
             match Session::start(&self.probe.ffmpeg, &args, audio, buffer.then(|| ring.clone())) {
                 Ok(s) => return Ok((s, grab, ring, tracks)),
-                Err(e) => failure = e,
+                Err(e) => {
+                    journal::off(what, &journal::scrub(&e.to_string()));
+                    failure = e;
+                }
             }
         }
         Err(failure)
@@ -279,7 +296,9 @@ impl CaptureBackend for FfmpegBackend {
 
     fn stop_recording(&self) -> Result<()> {
         let s = self.recording.lock().unwrap().take().ok_or_else(|| AppError::msg("Not recording"))?;
-        s.stop(Duration::from_secs(20))
+        let stopped = s.stop(Duration::from_secs(20));
+        journal::off(RECORDING, "");
+        stopped
     }
 
     fn start_replay(&self, cfg: &Capture) -> Result<()> {
@@ -295,6 +314,7 @@ impl CaptureBackend for FfmpegBackend {
         let replay = self.replay.lock().unwrap().take();
         if let Some(r) = replay {
             let _ = r.session.stop(Duration::from_secs(3));
+            journal::off(REPLAY, "");
         }
     }
 
@@ -345,6 +365,7 @@ impl CaptureBackend for FfmpegBackend {
             h.recording_alive = s.alive();
             if !h.recording_alive {
                 h.error = Some(s.error());
+                s.note_end();
             }
         }
         if let Some(r) = self.replay.lock().unwrap().as_mut() {
@@ -352,6 +373,7 @@ impl CaptureBackend for FfmpegBackend {
             h.replay_alive = r.session.alive();
             if !h.replay_alive {
                 h.error = Some(r.session.error());
+                r.session.note_end();
             }
         }
         h

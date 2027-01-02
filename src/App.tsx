@@ -15,6 +15,16 @@ const loadIntro = () => import("./shell/Intro").then((m) => ({ default: m.Intro 
 const Intro = lazy(loadIntro);
 const Tour = lazy(() => import("./shell/GuidedTour").then((m) => ({ default: m.Tour })));
 
+const CrashReport = lazy(() => import("./shell/CrashReport").then((m) => ({ default: m.CrashReport })));
+
+/** Says why the last run ended badly. Looking it up in Windows' log takes a moment, and nothing waits for it. */
+async function lookForCrash() {
+  const { incident, held, earlier } = await api.crashes.news();
+  if (incident) useApp.setState({ crash: { incident, held } });
+  if (earlier) useApp.getState().toast(`This PC or its graphics driver crashed ${earlier === 1 ? "once" : `${earlier} times`} in the last 30 days. Settings > Diagnostics tells you why.`);
+  if (earlier) void api.crashes.told();
+}
+
 const pending = (jobs: Job[]) => jobs.filter((j) => j.state === "queued" || j.state === "running").length;
 
 /** Backend events that matter whichever module is open. */
@@ -38,6 +48,7 @@ function useBackend() {
         if (boot.settings.capture.replayOnStart && !capture.replayArmed && capture.error) toast(`The replay buffer is off. ${capture.error}`, "error");
         // Once per real start, after everything else. Coming back from the tray is none.
         if (!view) setTimeout(() => void checkOnStart(), 5000);
+        await lookForCrash().catch(() => {});
       } catch (e) {
         toast(`Could not reach the Holistic backend: ${String(e)}`, "error");
       }
@@ -200,7 +211,7 @@ export default function App() {
   useKeys();
   const nav = useApp((s) => s.settings && navOf(s.settings.appearance));
   const ready = !!nav;
-  const { intro, tour } = usePick("intro", "tour");
+  const { intro, tour, crash } = usePick("intro", "tour", "crash");
   // The opening animation has no background of its own: it stands on the same surface as the page, and the two trade
   // places by fading. `left` and `played` say which run has begun to fade out, and which is gone.
   const [left, setLeft] = useState(0);
@@ -217,6 +228,7 @@ export default function App() {
       {!covered && <Toasts />}
       <Clipped />
       {tour && !covered && <Suspense fallback={null}><Tour /></Suspense>}
+      {crash && !covered && <Suspense fallback={null}><CrashReport key={crash.incident.at} {...crash} /></Suspense>}
     </div>
   );
 }

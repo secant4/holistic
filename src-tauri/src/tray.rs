@@ -1,9 +1,9 @@
 //! Tray icon and headless mode. Closing the window destroys it, WebView2 processes included; the core process,
 //! the replay buffer, recordings, exports and hotkeys carry on. The window is built again when it is needed.
-use crate::{modules::capture, open_window, paths, set_backdrop, state::AppState};
+use crate::{crash::journal, modules::capture, open_window, paths, set_backdrop, state::AppState};
 use std::{
     sync::{mpsc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tauri::{
     menu::{CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItem, MenuItemBuilder},
@@ -191,5 +191,26 @@ pub fn hide(app: &AppHandle) {
         save_work(&app);
         app.state::<AppState>().set_hidden(true);
         let _ = w.destroy();
+        journal::note("Window closed to the tray", "");
+    });
+}
+
+/// Replaces a window whose page is gone for good. There is nothing left in it to save.
+pub fn rebuild(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        {
+            let turn = app.state::<Turn>();
+            let mut place = turn.0.lock().unwrap_or_else(|e| e.into_inner());
+            let Some(w) = app.get_webview_window("main") else { return };
+            *place = placement(&w);
+            app.state::<AppState>().set_hidden(true); // without any window Holistic would otherwise quit
+            let _ = w.destroy();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while app.get_webview_window("main").is_some() && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+        show(&app);
     });
 }

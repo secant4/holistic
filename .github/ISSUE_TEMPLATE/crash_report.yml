@@ -1,0 +1,22 @@
+name: Crash report
+description: Holistic, the graphics driver or the whole PC crashed
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Holistic fills this in by itself: open it again after the crash, or go to **Settings > Diagnostics > Crashes**.
+        Issues are public. Please leave out folder names, your real name and anything else you would not show to everyone.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you were doing, and how often it happens.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: From Holistic. It has no names, folders or files.
+      render: text

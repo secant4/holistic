@@ -28,15 +28,15 @@ export function diagnostics(f: Facts): string {
   ].join("\n");
 }
 
-export interface Report { kind: "bug" | "feature"; title: string; text: string; /** Empty = left out. */ diagnostics: string }
+export interface Report { kind: "bug" | "feature" | "crash"; title: string; text: string; /** Empty = left out. */ diagnostics: string }
 
 /** For the clipboard. */
 export const asText = (r: Report) => [r.text.trim(), r.diagnostics && `Diagnostics:\n${r.diagnostics}`].filter(Boolean).join("\n\n");
 
 /** The fields are named like in `.github/ISSUE_TEMPLATE`. Labels are set there: in a link they lead everyone but the owner to an error page. */
 function link(r: Report, text: string): string {
-  const fields = r.kind === "bug"
-    ? { template: "bug_report.yml", title: r.title.trim(), "what-happened": text, diagnostics: r.diagnostics }
+  const fields = r.kind !== "feature"
+    ? { template: r.kind === "bug" ? "bug_report.yml" : "crash_report.yml", title: r.title.trim(), "what-happened": text, diagnostics: r.diagnostics }
     : { template: "feature_request.yml", title: r.title.trim(), summary: text, details: r.diagnostics && `Diagnostics:\n${r.diagnostics}` };
   return `${NEW_ISSUE}?${new URLSearchParams(Object.entries(fields).filter(([, v]) => v))}`;
 }

@@ -23,4 +23,7 @@ export function ago(ms: number | null, now = Date.now()): string {
   return min < 1440 ? `${Math.floor(min / 60)} h ago` : new Date(ms).toLocaleDateString();
 }
 
+/** Day and time, as the user's system writes them. */
+export const when = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
 export const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;

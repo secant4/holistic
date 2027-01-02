@@ -197,6 +197,33 @@ export interface Diagnostics {
   storage: { label: string; path: string; freeGb: number | null }[];
 }
 
+/** What went down, and how. Mirrors `Cause` in `crash/mod.rs`. */
+export type CrashCause =
+  | { kind: "blueScreen"; code: number; params: string[] }
+  | { kind: "powerLoss"; /** Somebody held or pressed the power button. */ button: boolean }
+  | { kind: "driverReset"; code: string }
+  | { kind: "fault"; program: string; module: string; code: string; offset: string }
+  | { kind: "panic" | "page"; message: string }
+  | { kind: "hang" | "closed" | "unknown" };
+export interface CrashMoment { at: number; text: string }
+export interface Gpu { name: string; vramGb: number | null; driver: string; /** AMD's own number, or empty. */ adrenalin: string; date: string }
+export interface Incident {
+  /** The last sign of life, and when the PC was on again if it went down. */
+  at: number; back: number | null;
+  cause: CrashCause;
+  /** Holistic's version. Empty if only Windows' log knows about it: then nobody can say whether Holistic was running. */
+  version: string;
+  running: string[]; steps: CrashMoment[];
+  /** Failures of the graphics driver in the same run that Windows survived: codes like "141". */
+  resets: CrashMoment[];
+  /** Hardware errors Windows noted in the same run. */
+  hardware: number;
+  os: string;
+  pc: { cpu: string; ramGb: number; gpus: Gpu[]; antivirus: string[]; vpn: string[] };
+}
+/** `held`: the replay buffer stayed off at this start because of it. `earlier`: crashes before Holistic looked for them. */
+export interface CrashNews { incident: Incident | null; held: boolean; earlier: number }
+
 interface Events {
   "capture://status": CaptureStatus;
   "capture://file": string;
@@ -226,6 +253,13 @@ export const api = {
   diagnostics: (reprobe = false) => invoke<Diagnostics>("app_diagnostics", { reprobe }),
   /** Windows version and processor type. */
   system: () => invoke<{ os: string; arch: string }>("app_system"),
+  crashes: {
+    /** What the last run left behind, until `told`. */
+    news: () => invoke<CrashNews>("crash_news"),
+    told: () => invoke<void>("crash_told"),
+    /** Newest first, with what Windows' log has from the last 30 days. */
+    list: () => invoke<Incident[]>("crash_list"),
+  },
   saveSettings: (settings: Settings) =>
     invoke<{ settings: Settings; policy: Policy; warnings: string[] }>("settings_save", { settings }),
   setActiveView: (view: ViewId) => invoke<void>("set_active_view", { view }),

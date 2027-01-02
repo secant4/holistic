@@ -1,5 +1,6 @@
 //! FFmpeg discovery, capability probing, encoder selection and media metadata.
 use crate::{
+    crash::journal::Noted,
     error::{AppError, Result},
     process,
     settings::RateMode,
@@ -9,7 +10,7 @@ use std::{
     io::{BufRead, BufReader, Read},
     path::{Path, PathBuf},
     process::Stdio,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicU32, Ordering},
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -207,6 +208,7 @@ fn test_flags(encoder: &str) -> Vec<String> {
 
 /// Returns FFmpeg's messages if it fails.
 fn test_encode(ffmpeg: &Path, encoder: &str) -> std::result::Result<(), String> {
+    let _note = Noted::new("Encoder test", encoder);
     let mut cmd = process::command(ffmpeg);
     cmd.args(["-hide_banner", "-v", "error", "-f", "lavfi", "-i", "color=black:s=640x360:r=30", "-frames:v", "5", "-pix_fmt", "nv12"]);
     cmd.args(test_flags(encoder)).args(["-f", "null", "-"]);
@@ -219,6 +221,7 @@ fn test_encode(ffmpeg: &Path, encoder: &str) -> std::result::Result<(), String> 
 
 /// What a GPU accepts depends on the FFmpeg version and the driver, so try it. Frames are discarded.
 fn test_gpu_grab(ffmpeg: &Path, grab: Grab, encoder: &str) -> bool {
+    let _note = Noted::new("Capture test", &format!("{grab:?}"));
     let mut cmd = process::command(ffmpeg);
     cmd.args(["-hide_banner", "-v", "error", "-f", "lavfi", "-i", &grab.gpu_source(0, 30, 0), "-frames:v", "3"]);
     cmd.args(test_flags(encoder)).args(grab.encoder_extras()).args(["-f", "null", "-"]);
@@ -399,6 +402,9 @@ pub fn written_seconds(progress: &[u8]) -> Option<f64> {
 }
 
 pub fn run(exe: &Path, args: &[String], total_ms: i64, module: &'static str, cancel: &AtomicBool, mut tick: impl FnMut(f64)) -> Result<()> {
+    static JOBS: AtomicU32 = AtomicU32::new(0);
+    let encoder = args.windows(2).find(|a| a[0] == "-c:v").map_or("copy", |a| &a[1]);
+    let _note = Noted::new(&format!("FFmpeg job {}", JOBS.fetch_add(1, Ordering::Relaxed) + 1), &format!("{module}, {encoder}"));
     let mut child = process::spawn(
         process::background_command(exe).args(args).stdout(Stdio::piped()).stderr(Stdio::piped()),
         module,

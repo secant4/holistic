@@ -7,6 +7,8 @@ mod hid_battery;
 mod openrgb;
 pub mod provider;
 
+#[cfg(feature = "hid")]
+use crate::crash::journal::Noted;
 use crate::{
     error::{AppError, Result},
     foreground,
@@ -154,6 +156,7 @@ pub fn desk_battery(state: State<AppState>, look: Look) -> Result<Batteries> {
         f.battery.app = companion::companion(&apps, &running, &f.battery.model, &f.battery.name);
         #[cfg(feature = "hid")]
         if wanted && paused.is_none() && !(look == Look::Open && f.battery.app.as_ref().is_some_and(|a| a.running)) && f.battery.percent.is_none() {
+            let _note = Noted::new("Question to a device", &f.battery.model);
             f.ask();
         }
     }
@@ -190,6 +193,7 @@ pub fn desk_apply(state: State<AppState>, model: String, changes: Vec<engine::Ch
     }
     not_paused(&state)?;
     let found = battery::find().into_iter().find(|f| f.battery.model == model).ok_or(AppError::msg("That device is not connected"))?;
+    let _note = Noted::new("Change of a device", &model);
     found.apply(&changes).map_err(|e| AppError::msg(e.to_string()))
 }
 

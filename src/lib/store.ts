@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import type { Tab } from "../modules/settings/entries";
-import { api, type CaptureStatus, type ClipSaved, type Job, type Policy, type Sample, type Settings, type TrimUpdate, type ViewId } from "./ipc";
+import { api, type CaptureStatus, type ClipSaved, type Incident, type Job, type Policy, type Sample, type Settings, type TrimUpdate, type ViewId } from "./ipc";
 
 export interface Toast { id: number; kind: "info" | "error"; text: string }
 
@@ -19,6 +19,8 @@ interface AppStore {
   clipped: (ClipSaved & { id: number }) | null;
   /** Exports to put on the clipboard as soon as they are done. */
   copyWhenDone: string[];
+  /** The crash that is being explained. `held`: the replay buffer stayed off because of it. */
+  crash: { incident: Incident; held: boolean } | null;
   /** Counts up to play the opening animation again. */
   intro: number;
   /** The guided tour is running. */
@@ -59,6 +61,7 @@ export const useApp = create<AppStore>((set, get) => ({
   toasts: [],
   clipped: null,
   copyWhenDone: [],
+  crash: null,
   intro: 0,
   tour: false,
   handoff: null,

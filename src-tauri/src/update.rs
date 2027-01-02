@@ -1,6 +1,7 @@
 //! What has to be settled before an update. Checking, downloading, verifying and installing is the plugin's work, but it
 //! ends the program the moment the installer starts, and everything that runs here would end with it.
 use crate::{
+    crash::journal,
     db::Db,
     error::{AppError, Result},
     modules::capture,
@@ -38,6 +39,7 @@ pub fn update_prepare(app: AppHandle, state: State<AppState>) -> Result<bool> {
     let (armed, _) = state.capture.flags();
     capture::shutdown(&app);
     state.db.set_setting(INSTALLING, "1")?;
+    journal::end("update");
     Ok(armed)
 }
 

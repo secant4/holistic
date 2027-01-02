@@ -61,6 +61,7 @@ cargo clippy --all-targets
 | `src-tauri/src/modules/*` | The backend of each module |
 | `src/lib/updates.ts`, `src-tauri/src/update.rs` | Updates |
 | `.github/ISSUE_TEMPLATE`, `src/lib/report.ts` | Problem reports; the field names have to match |
+| `src-tauri/src/crash`, `src/lib/crash.ts` | What crashed and why; the second has the wording and the report |
 | `src-tauri/src/eco.rs` | What may run in the background, and what Eco Mode limits |
 | [stack-decisions.md](stack-decisions.md) | Choices, native dependencies, known limits |
 | [defender-safety.md](defender-safety.md) | What Holistic does and does not do on a PC |

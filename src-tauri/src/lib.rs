@@ -1,5 +1,6 @@
 mod autostart;
 mod clipboard;
+mod crash;
 mod db;
 mod eco;
 mod error;
@@ -122,12 +123,16 @@ struct System {
     arch: String,
 }
 
+fn os_name() -> String {
+    let name = sysinfo::System::name().unwrap_or_else(|_| "Windows".into());
+    let version = sysinfo::System::os_version().unwrap_or_default();
+    format!("{name} {version}").trim().to_string()
+}
+
 /// For a problem report: which Windows this is, and nothing that tells who uses it.
 #[tauri::command(async)]
 fn app_system() -> System {
-    let name = sysinfo::System::name().unwrap_or_else(|_| "Windows".into());
-    let version = sysinfo::System::os_version().unwrap_or_default();
-    System { os: format!("{name} {version}").trim().to_string(), arch: std::env::consts::ARCH.to_string() }
+    System { os: os_name(), arch: std::env::consts::ARCH.to_string() }
 }
 
 /// Start or stop a background task. Aborting drops everything the task owns.
@@ -242,7 +247,10 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
             b = b.position(-20000.0, 0.0).focused(false).skip_taskbar(true);
         }
     }
-    b.build().map(drop)
+    let window = b.build()?;
+    crash::webview::watch(app, &window);
+    crash::journal::note("Window opened", "");
+    Ok(())
 }
 
 pub fn run() {
@@ -262,6 +270,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let db = db::Db::open(&paths::data_dir().join("holistic.db"))?;
+            app.manage(crash::begin());
             // After an update the installer passes on how the old version was started, but the user is waiting for the window.
             let updated = update::just_installed(&db);
             let in_tray = !updated && std::env::args_os().any(|a| a == autostart::TRAY_ARG);
@@ -318,6 +327,9 @@ pub fn run() {
             startup_warnings,
             settings_save,
             set_active_view,
+            crash::crash_news,
+            crash::crash_told,
+            crash::crash_list,
             tray::window_saved,
             update::update_prepare,
             telemetry::telemetry_last,
@@ -379,7 +391,10 @@ pub fn run() {
         .run(|app, e| match e {
             // No windows left, and nobody asked to quit: that is the tray mode.
             RunEvent::ExitRequested { code: None, api, .. } if app.state::<AppState>().hidden() => api.prevent_exit(),
-            RunEvent::Exit => capture::shutdown(app),
+            RunEvent::Exit => {
+                capture::shutdown(app);
+                crash::journal::end("");
+            }
             _ => {}
         });
 }
